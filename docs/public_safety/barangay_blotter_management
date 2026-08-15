@@ -1,0 +1,1946 @@
+# Barangay Management System — Blotter Management Module
+
+## 1. Overview
+
+The Blotter Management module is the formal record-management component for incidents, disputes, occurrences, and other matters that require official barangay documentation.
+
+It is designed to work alongside the unified **Complaints and Community Concerns module**, where residents choose between:
+
+```text
+PRIVATE COMPLAINT
+or
+PUBLIC COMMUNITY CONCERN
+```
+
+The Blotter module remains separate from both.
+
+Its purpose is not community engagement. It is formal, confidential, auditable documentation.
+
+The relationship is:
+
+```text
+CONCERNS MODULE
+      |
+      +---- PRIVATE COMPLAINT
+      |          |
+      |          +---- if formal incident/dispute documentation is required
+      |          |
+      |          v
+      |       BLOTTER
+      |
+      +---- PUBLIC COMMUNITY CONCERN
+                 |
+                 +---- remains public community-engagement content
+                 |
+                 +---- does NOT automatically become a blotter
+```
+
+A Blotter record may also originate directly from a walk-in report, an emergency incident, or another authorized barangay intake process.
+
+---
+
+# 2. Core Distinction Between the Three Concepts
+
+## Private Complaint
+
+A resident intentionally submits a concern privately.
+
+Examples:
+
+- Personal disputes
+- Sensitive concerns
+- Individual requests for barangay assistance
+- Concerns involving another identifiable person
+
+Only the resident and authorized personnel can access the complaint according to permissions.
+
+A Private Complaint may later be **linked to a Blotter record** if formal incident or dispute documentation becomes necessary.
+
+---
+
+## Public Community Concern
+
+A resident intentionally submits a problem for community visibility.
+
+Examples:
+
+- Flooding
+- Broken streetlights
+- Road damage
+- Waste collection
+- Drainage problems
+- Unsafe public infrastructure
+
+Public concerns can receive:
+
+- Upvotes/support
+- Public evidence where permitted
+- Community polls
+- Public official updates
+- Resolution feedback
+- Consideration as election comparison topics
+
+A Public Community Concern does **not** automatically become a Blotter record.
+
+---
+
+## Blotter Record
+
+A Blotter record is a formal barangay record involving a specific incident, dispute, occurrence, or report.
+
+It may contain:
+
+- Involved parties
+- Statements
+- Incident narrative
+- Evidence
+- Meeting or mediation records
+- Agreements
+- Referrals
+- Official actions
+- Case history
+
+Blotter records are confidential and do not use public engagement mechanics.
+
+---
+
+# 3. Simple Module Rule
+
+The system should follow:
+
+```text
+PRIVATE COMPLAINT
+    |
+    +--> Normal private complaint processing
+    |
+    +--> Blotter referral when formal documentation is required
+```
+
+and:
+
+```text
+PUBLIC COMMUNITY CONCERN
+    |
+    +--> Public support/upvotes
+    +--> Public updates
+    +--> Polls
+    +--> Community action
+```
+
+There is no workflow such as:
+
+```text
+Public concern gets many reports/upvotes
+        |
+        v
+Automatically becomes Blotter
+```
+
+That should never happen.
+
+---
+
+# 4. When a Private Complaint May Lead to a Blotter
+
+A Private Complaint may require a Blotter record when the matter involves a specific incident or dispute that barangay personnel determine should be formally documented.
+
+Example:
+
+```text
+PRIVATE COMPLAINT
+
+Resident reports:
+Repeated confrontation and threats involving another resident.
+
+        |
+        v
+Authorized Official Reviews Complaint
+        |
+        v
+Formal Incident Documentation Required
+        |
+        v
+CREATE BLOTTER RECORD
+```
+
+The original Private Complaint remains preserved.
+
+The Blotter is a **separate linked record**.
+
+---
+
+# 5. Why the Private Complaint Is Not Converted
+
+The system should not transform the original complaint into a Blotter object.
+
+Instead:
+
+```text
+Private Complaint CMP-2026-00124
+             |
+             | linked to
+             v
+Blotter BLT-2026-000184
+```
+
+This preserves two different histories:
+
+### Complaint history
+
+```text
+Resident submitted concern
+Complaint reviewed
+Complaint referred
+Resident received updates
+```
+
+### Blotter history
+
+```text
+Formal record created
+Parties documented
+Statements recorded
+Meeting scheduled
+Agreement recorded
+Record closed
+```
+
+This separation makes the architecture easier to understand and audit.
+
+---
+
+# 6. Public Community Concerns and Blotter
+
+Public Community Concerns normally remain completely outside the Blotter workflow.
+
+Example:
+
+```text
+PUBLIC COMMUNITY CONCERN
+
+Broken Streetlights Along Mabini Street
+▲ 173 supporters
+
+Status:
+SCHEDULED
+```
+
+There is no reason to create a Blotter simply because many residents support the concern.
+
+---
+
+# 7. Specific Incidents Connected to a Public Concern
+
+A specific incident may occur in connection with a broader public problem.
+
+Example:
+
+```text
+PUBLIC CONCERN:
+Unsafe damaged walkway
+
+Later:
+
+SPECIFIC INCIDENT:
+An individual reports an incident at that location.
+```
+
+The specific incident may require its own Blotter record.
+
+Conceptually:
+
+```text
+Public Community Concern
+        |
+        | contextual relationship only
+        |
+        v
+Specific Incident
+        |
+        v
+Separate Blotter Record
+```
+
+The Blotter does not become publicly visible.
+
+The Public Community Concern does not inherit confidential Blotter information.
+
+---
+
+# 8. Privacy Boundary
+
+This boundary is critical:
+
+```text
+PUBLIC COMMUNITY CONCERN
+        |
+        X
+        |
+PRIVATE BLOTTER INFORMATION
+```
+
+The public system must never automatically expose:
+
+- Names of Blotter parties
+- Statements
+- Private addresses
+- Contact information
+- Allegations
+- Confidential evidence
+- Mediation details
+- Internal notes
+- Settlement details
+
+Even when a Blotter is contextually related to a public concern.
+
+---
+
+# 9. Emergency Integration
+
+Emergency Management and Blotter also remain separate.
+
+Emergency Management handles:
+
+```text
+Immediate response
+Responder notification
+Location
+Dispatch
+Incident coordination
+Response status
+```
+
+Blotter handles:
+
+```text
+Formal documentation
+Statements
+Parties
+Evidence
+Administrative follow-up
+```
+
+---
+
+# 10. Emergency-to-Blotter Workflow
+
+An emergency may later require formal documentation.
+
+```text
+EMERGENCY REPORTED
+       |
+       v
+Responders Notified
+       |
+       v
+Immediate Response
+       |
+       v
+Incident Stabilized
+       |
+       v
+Formal Documentation Required?
+       |
+       +---- NO ---> Emergency record remains sufficient
+       |
+       +---- YES
+               |
+               v
+        Create / Link Blotter
+```
+
+Emergency response must never wait for Blotter intake.
+
+---
+
+# 11. Blotter Record Sources
+
+A Blotter may originate from:
+
+```text
+PRIVATE COMPLAINT
+WALK-IN REPORT
+EMERGENCY INCIDENT
+AUTHORIZED OFFICIAL INTAKE
+OTHER APPROVED SOURCE
+```
+
+The source should be stored.
+
+Example:
+
+```text
+Source Type:
+PRIVATE_COMPLAINT
+
+Source Reference:
+CMP-2026-00124
+```
+
+---
+
+# 12. Blotter Record Number
+
+Every official record receives a unique reference.
+
+Example:
+
+```text
+BLT-2026-000184
+```
+
+The reference should never be reused.
+
+---
+
+# 13. Basic Blotter Information
+
+A record may contain:
+
+```text
+Blotter Record Number
+Source
+Date Reported
+Time Reported
+Incident Date
+Incident Time
+Incident Location
+Category
+Summary
+Initial Narrative
+Reporting Party
+Involved Parties
+Witnesses
+Receiving Official
+Assigned Official
+Status
+Confidentiality Level
+```
+
+`Date Reported` and `Incident Date` should remain separate because they may differ.
+
+---
+
+# 14. Categories
+
+Categories should be configurable.
+
+Examples:
+
+```text
+DISPUTE
+PUBLIC_DISTURBANCE
+PROPERTY_CONCERN
+NOISE_INCIDENT
+THREAT_REPORT
+PHYSICAL_ALTERCATION
+NEIGHBOR_DISPUTE
+ACCIDENT_RECORD
+PUBLIC_NUISANCE
+OTHER
+```
+
+A category organizes records.
+
+It should not cause the software to make legal conclusions.
+
+---
+
+# 15. Involved Parties
+
+A Blotter may contain multiple parties.
+
+Possible roles:
+
+```text
+REPORTING_PARTY
+COMPLAINANT
+RESPONDENT
+INVOLVED_PERSON
+WITNESS
+REPRESENTATIVE
+OTHER
+```
+
+A person does not need a registered resident account to appear in a Blotter.
+
+---
+
+# 16. Party Information
+
+Where legitimately necessary:
+
+```text
+Name
+General Residence / Address
+Contact Information
+Resident Reference if available
+Role
+Other necessary identifying information
+Representative information
+```
+
+Only necessary data should be collected.
+
+---
+
+# 17. Narrative Structure
+
+Do not store everything inside one editable text box.
+
+Separate:
+
+```text
+Initial Report Narrative
+Official Administrative Summary
+Party Statements
+Witness Statements
+Internal Notes
+Session Records
+```
+
+This makes the record clearer and preserves authorship.
+
+---
+
+# 18. Statements
+
+Each statement should be its own record.
+
+Example:
+
+```text
+STATEMENT
+
+Provided By:
+Reporting Party
+
+Recorded By:
+Official A
+
+Recorded At:
+August 15, 2026 — 3:15 PM
+
+Content:
+...
+```
+
+A later correction should not silently overwrite the original.
+
+---
+
+# 19. Supplemental Statements
+
+If a person wants to clarify an earlier statement:
+
+```text
+Original Statement
+       |
+       v
+Supplemental Statement
+```
+
+The new statement may reference the earlier one.
+
+Both remain in history.
+
+---
+
+# 20. Evidence
+
+Blotter evidence may include:
+
+- Photos
+- Videos
+- Documents
+- Signed statements
+- Relevant records
+- Agreement documents
+- Other authorized attachments
+
+Each should record:
+
+```text
+Uploader
+Upload Time
+Original Filename
+File Type
+Description
+Access Level
+Related Blotter
+```
+
+---
+
+# 21. Evidence Integrity
+
+Useful controls include:
+
+- File hashes
+- Upload timestamps
+- Original filenames
+- Uploader identity
+- Immutable or versioned storage
+- Audit events
+
+An existing evidence file should not be silently replaced.
+
+---
+
+# 22. Confidentiality
+
+Blotter records are **private by default**.
+
+Ordinary residents cannot browse them.
+
+This is different from:
+
+```text
+PUBLIC COMMUNITY CONCERNS
+```
+
+which are intentionally community-visible.
+
+---
+
+# 23. Suggested Confidentiality Levels
+
+```text
+STANDARD_CONFIDENTIAL
+RESTRICTED
+```
+
+Exact access policy can be configured based on barangay requirements.
+
+---
+
+# 24. Permissions
+
+Possible permissions:
+
+```text
+BLOTTER_VIEW
+BLOTTER_CREATE
+BLOTTER_UPDATE
+BLOTTER_ASSIGN
+BLOTTER_SESSION_MANAGE
+BLOTTER_AGREEMENT_MANAGE
+BLOTTER_REFER
+BLOTTER_CLOSE
+BLOTTER_EXPORT
+BLOTTER_ADMIN
+```
+
+Permissions should be role-based and configurable.
+
+---
+
+# 25. Suggested Statuses
+
+```text
+OPEN
+UNDER_REVIEW
+FOR_SCHEDULING
+SCHEDULED
+MEDIATION_IN_PROGRESS
+AGREEMENT_REACHED
+UNRESOLVED
+REFERRED
+CLOSED
+ARCHIVED
+VOIDED
+```
+
+Not every record needs every status.
+
+---
+
+# 26. Status History
+
+Status changes should create history.
+
+```text
+August 15 — OPEN
+August 16 — UNDER REVIEW
+August 18 — FOR SCHEDULING
+August 21 — SCHEDULED
+August 25 — MEDIATION IN PROGRESS
+August 25 — AGREEMENT REACHED
+September 10 — CLOSED
+```
+
+Previous states should remain auditable.
+
+---
+
+# 27. Assignment
+
+Records may be assigned to an authorized:
+
+- Barangay official
+- Administrative handler
+- Appropriate mediation personnel
+- Other configured responsible role
+
+Assignments should not be hard-coded to one position.
+
+---
+
+# 28. Scheduling
+
+Where appropriate, the system can schedule a meeting or mediation.
+
+Store:
+
+```text
+Date
+Time
+Location
+Purpose
+Required Parties
+Assigned Officials
+Notes
+```
+
+Notifications can then be sent to appropriate participants.
+
+---
+
+# 29. Session Records
+
+Each session should be stored separately.
+
+```text
+Session Number
+Scheduled Date
+Actual Start
+Actual End
+Location
+Officials Present
+Parties Present
+Parties Absent
+Summary
+Outcome
+Next Action
+Next Schedule
+```
+
+This creates a proper chronological history.
+
+---
+
+# 30. Attendance
+
+Example:
+
+```text
+Party A       PRESENT
+Party B       PRESENT
+Witness C     ABSENT
+```
+
+Attendance should be recorded per session.
+
+---
+
+# 31. Mediation
+
+Where mediation is applicable, the system can track:
+
+```text
+Scheduled
+Started
+Completed
+Agreement Reached
+No Agreement
+Rescheduled
+```
+
+The software records the process.
+
+It does not independently determine legal rights or outcomes.
+
+---
+
+# 32. Agreements
+
+Where an agreement results from the barangay process, store:
+
+```text
+Agreement Date
+Participating Parties
+Summary
+Terms
+Supporting Document
+Follow-Up Date
+Status
+```
+
+---
+
+# 33. Structured Agreement Terms
+
+Example:
+
+```text
+TERM 1
+
+Responsible Party:
+Party A
+
+Action:
+Remove obstruction
+
+Due Date:
+August 30
+
+Status:
+PENDING
+```
+
+Structured terms make follow-up easier.
+
+---
+
+# 34. Agreement Follow-Up
+
+```text
+AGREEMENT
+    |
+    v
+Follow-Up
+    |
+    +---- Terms satisfied ---> CLOSED
+    |
+    +---- Terms unresolved
+              |
+              v
+      Further action / referral
+```
+
+---
+
+# 35. Referrals
+
+Some matters may require referral to another appropriate authority, office, or process.
+
+Store:
+
+```text
+Referral Date
+Destination
+Reason
+Referred By
+Reference Number
+Supporting Documents
+Status
+```
+
+The software records the referral rather than deciding legal jurisdiction by itself.
+
+---
+
+# 36. Related Records
+
+A Blotter may link to:
+
+```text
+Private Complaint
+Emergency Incident
+Previous Blotter
+Related Blotter
+Public Community Concern — contextual link only when appropriate
+Other Authorized Record
+```
+
+These are relationships, not conversions.
+
+---
+
+# 37. Private Complaint Link
+
+Example:
+
+```text
+CMP-2026-00124
+Private Complaint
+       |
+       v
+BLT-2026-000184
+Formal Blotter Record
+```
+
+The resident can continue seeing appropriate complaint updates through the Private Complaint interface.
+
+They do not automatically receive full access to the internal Blotter.
+
+---
+
+# 38. Public Concern Context Link
+
+A contextual link may exist when useful:
+
+```text
+Public Concern:
+Unsafe Intersection
+
+Related Formal Incident:
+BLT-2026-000184
+```
+
+The public interface should **not display the Blotter reference or details unless there is a legitimate reason and policy allowing it**.
+
+Instead, an official public update may simply say:
+
+```text
+Barangay officials are reviewing reported safety incidents in the area.
+```
+
+This preserves confidentiality.
+
+---
+
+# 39. Previous Blotter Records
+
+Authorized officials may see related historical records.
+
+Example:
+
+```text
+Related Records
+
+BLT-2026-000102
+BLT-2026-000147
+BLT-2026-000184
+```
+
+Previous records are contextual information.
+
+The software must not infer guilt or automatically label a person as problematic.
+
+---
+
+# 40. Search
+
+Authorized personnel may search by:
+
+- Record number
+- Date range
+- Category
+- Party
+- Resident reference
+- Location
+- Status
+- Assigned official
+
+Search results must respect access permissions.
+
+---
+
+# 41. Editing Important Records
+
+Important Blotter data should not be silently overwritten.
+
+Use:
+
+```text
+Original Value
+      +
+Amendment
+      +
+Reason
+      +
+Audit Entry
+```
+
+Example:
+
+```text
+Original Incident Date:
+August 14
+
+Corrected Incident Date:
+August 13
+
+Reason:
+Reporting party clarified the date.
+
+Changed By:
+Official A
+```
+
+---
+
+# 42. Immutable History
+
+Important actions should remain in history:
+
+```text
+Record Created
+Party Added
+Statement Added
+Evidence Uploaded
+Assignment Changed
+Schedule Created
+Session Completed
+Agreement Added
+Referral Added
+Status Changed
+Record Closed
+```
+
+---
+
+# 43. Deletion
+
+Blotter records should not have a normal permanent-delete workflow.
+
+If created incorrectly:
+
+```text
+VOIDED
+```
+
+may be used with:
+
+```text
+Reason
+Actor
+Timestamp
+Audit Record
+```
+
+Actual retention/deletion policies should follow applicable requirements.
+
+---
+
+# 44. Audit Trail
+
+Every important action should record:
+
+```text
+Actor
+Role
+Action
+Timestamp
+Record
+Previous Value
+New Value
+Reason where applicable
+```
+
+Example:
+
+```text
+15:02 Record created
+15:08 Reporting party added
+15:14 Respondent added
+15:21 Statement recorded
+15:33 Evidence uploaded
+16:10 OPEN -> UNDER_REVIEW
+```
+
+---
+
+# 45. Audit Protection
+
+Audit logs should not be casually editable.
+
+If an audit correction is required, create another event instead of erasing history.
+
+---
+
+# 46. Resident Access
+
+Residents should not have general access to the Blotter database.
+
+An involved resident may receive limited case-related information when appropriate.
+
+Possible resident-visible information:
+
+```text
+Reference
+Schedule
+Required Attendance
+Status
+Official Notice
+Approved Documents
+```
+
+Internal notes, other-party private information, and restricted evidence remain protected.
+
+---
+
+# 47. Complaint Interface vs Blotter Interface
+
+A resident who originally submitted a Private Complaint should normally continue interacting through:
+
+```text
+MY PRIVATE COMPLAINTS
+```
+
+Example:
+
+```text
+CMP-2026-00124
+
+Status:
+REFERRED FOR FORMAL BARANGAY PROCESS
+
+Next Schedule:
+August 25 — 2:00 PM
+```
+
+The resident does not need access to the internal staff Blotter dashboard.
+
+This keeps the resident experience simple.
+
+---
+
+# 48. Notifications
+
+Possible notifications:
+
+- Meeting scheduled
+- Meeting rescheduled
+- Additional information requested
+- Follow-up scheduled
+- Status update
+- Approved document available
+
+Sensitive details should not appear in notification previews.
+
+Prefer:
+
+```text
+You have an update regarding your barangay matter.
+Open the application to view the details.
+```
+
+rather than displaying allegations on the lock screen.
+
+---
+
+# 49. Internal Notes
+
+Internal notes should be separate from:
+
+```text
+Formal Narrative
+Statements
+Resident Updates
+Session Records
+Agreements
+```
+
+Only authorized personnel can view them.
+
+---
+
+# 50. Conflict-Based Access Restrictions
+
+The system may support restricting an official's access to a specific record when an administrative conflict or legitimate privacy reason exists.
+
+Any restriction or override should be logged.
+
+---
+
+# 51. Exporting and Printing
+
+Authorized personnel may generate official records or documents.
+
+Possible outputs:
+
+- Blotter summary
+- Meeting notice
+- Session record
+- Agreement
+- Referral summary
+- Other authorized administrative documents
+
+Export actions should be audited.
+
+---
+
+# 52. Data Retention
+
+The module should support:
+
+- Archiving
+- Retention policies
+- Secure backups
+- Controlled restoration
+- Audit preservation
+
+Retention periods should follow applicable requirements rather than arbitrary application defaults.
+
+---
+
+# 53. Security
+
+Because Blotter information is sensitive, recommended controls include:
+
+- Strong authentication
+- Role-based authorization
+- Least privilege
+- Secure sessions
+- Encryption in transit
+- Secure object storage
+- Input validation
+- Attachment validation
+- Rate limiting
+- Audit logging
+- Backup protection
+- Access monitoring
+
+---
+
+# 54. Updated Data Model
+
+## BlotterRecord
+
+```text
+id
+record_number
+source_type
+source_reference_id
+category_id
+incident_date
+incident_time
+reported_at
+location
+summary
+initial_narrative
+status
+confidentiality_level
+assigned_official_id
+created_by
+created_at
+updated_at
+closed_at
+```
+
+Possible `source_type` values:
+
+```text
+PRIVATE_COMPLAINT
+WALK_IN
+EMERGENCY
+OFFICIAL_INTAKE
+OTHER
+```
+
+---
+
+# 55. Blotter Party
+
+```text
+BlotterParty
+
+id
+blotter_record_id
+resident_id
+external_person_id
+role
+display_name
+contact_information
+address
+created_at
+```
+
+---
+
+# 56. Blotter Statement
+
+```text
+BlotterStatement
+
+id
+blotter_record_id
+party_id
+statement_type
+content
+recorded_by
+created_at
+supersedes_statement_id
+```
+
+---
+
+# 57. Blotter Evidence
+
+```text
+BlotterEvidence
+
+id
+blotter_record_id
+uploaded_by
+file_url
+original_filename
+file_type
+file_hash
+description
+access_level
+created_at
+```
+
+---
+
+# 58. Blotter Session
+
+```text
+BlotterSession
+
+id
+blotter_record_id
+session_number
+scheduled_at
+location
+purpose
+status
+summary
+outcome
+created_by
+created_at
+```
+
+---
+
+# 59. Session Attendance
+
+```text
+BlotterSessionAttendance
+
+session_id
+party_id
+attendance_status
+notes
+```
+
+---
+
+# 60. Agreement
+
+```text
+BlotterAgreement
+
+id
+blotter_record_id
+session_id
+agreement_date
+summary
+document_url
+status
+follow_up_at
+created_at
+```
+
+---
+
+# 61. Agreement Terms
+
+```text
+BlotterAgreementTerm
+
+id
+agreement_id
+responsible_party_id
+description
+due_date
+status
+completed_at
+```
+
+---
+
+# 62. Referral
+
+```text
+BlotterReferral
+
+id
+blotter_record_id
+destination
+reason
+reference_number
+referred_by
+referred_at
+status
+```
+
+---
+
+# 63. Linked Records
+
+```text
+BlotterLink
+
+id
+blotter_record_id
+linked_record_type
+linked_record_id
+relationship
+created_by
+created_at
+```
+
+Possible types:
+
+```text
+PRIVATE_COMPLAINT
+EMERGENCY_INCIDENT
+BLOTTER_RECORD
+PUBLIC_CONCERN_CONTEXT
+OTHER
+```
+
+---
+
+# 64. Internal Notes
+
+```text
+BlotterInternalNote
+
+id
+blotter_record_id
+official_id
+content
+created_at
+```
+
+---
+
+# 65. Audit Log
+
+```text
+BlotterAuditLog
+
+id
+blotter_record_id
+actor_id
+actor_role
+action
+previous_value
+new_value
+reason
+created_at
+```
+
+---
+
+# 66. Updated API Concepts
+
+```text
+POST /blotter
+GET  /blotter
+GET  /blotter/:id
+```
+
+Parties and statements:
+
+```text
+POST /blotter/:id/parties
+POST /blotter/:id/statements
+POST /blotter/:id/evidence
+```
+
+Sessions:
+
+```text
+POST /blotter/:id/sessions
+POST /blotter/:id/sessions/:sessionId/attendance
+```
+
+Outcomes:
+
+```text
+POST /blotter/:id/agreements
+POST /blotter/:id/referrals
+POST /blotter/:id/status
+```
+
+Administration:
+
+```text
+POST /blotter/:id/notes
+POST /blotter/:id/links
+GET  /blotter/:id/history
+```
+
+Complaint referral may conceptually use:
+
+```text
+POST /private-complaints/:id/refer-to-blotter
+```
+
+The backend creates the Blotter and records the relationship.
+
+---
+
+# 67. Role-Based Access
+
+## Resident
+
+May:
+
+- Submit a Private Complaint through the Concerns module
+- Receive appropriate updates
+- View schedules/notices relevant to them
+- Submit requested information
+- Access approved documents
+
+Residents do not browse internal Blotter records.
+
+---
+
+## Complaint Handler
+
+May:
+
+- Process Private Complaints
+- Determine that formal Blotter review is appropriate
+- Refer a complaint according to permission
+
+Creating or managing the Blotter still requires appropriate Blotter permissions.
+
+---
+
+## Blotter Officer / Authorized Official
+
+May:
+
+- Create records
+- Add parties
+- Record statements
+- Upload evidence
+- Manage sessions
+- Add official administrative information
+- Update status
+
+---
+
+## Mediation Personnel
+
+Where applicable, may:
+
+- View assigned records
+- Manage sessions
+- Record attendance
+- Record outcomes
+- Record agreements
+
+---
+
+## Administrator
+
+May:
+
+- Configure categories
+- Configure permissions
+- Manage templates
+- Review audit history
+- Manage retention settings
+
+Administrative access should still follow least privilege.
+
+---
+
+# 68. Analytics
+
+Authorized aggregate analytics may include:
+
+```text
+Open Records
+Records by Category
+Records by Month
+Average Time Open
+Sessions Scheduled
+Agreement Outcomes
+Referrals
+Follow-Ups Due
+Records Originating From Private Complaints
+Records Originating From Emergencies
+```
+
+Blotter analytics should not be mixed with public concern popularity.
+
+For example, never create:
+
+```text
+Most Popular Blotter Cases
+```
+
+---
+
+# 69. Dashboard
+
+Example:
+
+```text
+BLOTTER MANAGEMENT
+
+OPEN RECORDS             42
+FOR SCHEDULING            8
+SESSIONS TODAY             5
+FOLLOW-UPS DUE             7
+REFERRED                    3
+```
+
+Records:
+
+```text
+Record            Source              Category       Status
+BLT-2026-000184   Private Complaint   Dispute        UNDER REVIEW
+BLT-2026-000183   Walk-In             Disturbance    SCHEDULED
+BLT-2026-000179   Emergency            Accident       CLOSED
+```
+
+---
+
+# 70. Integration With the Unified Concerns Module
+
+The updated architecture is:
+
+```text
+                     CONCERNS MODULE
+                           |
+               +-----------+-----------+
+               |                       |
+               v                       v
+            PRIVATE                   PUBLIC
+           COMPLAINT             COMMUNITY CONCERN
+               |                       |
+               |                       +--> Upvotes
+               |                       +--> Public Evidence
+               |                       +--> Polls
+               |                       +--> Public Updates
+               |                       +--> Election Topics
+               |
+               +--> Normal Resolution
+               |
+               +--> Emergency Escalation
+               |
+               +--> Blotter Referral
+                           |
+                           v
+                    BLOTTER MODULE
+```
+
+This is the primary relationship between the modules.
+
+---
+
+# 71. What Was Intentionally Removed
+
+The system does **not** use this model:
+
+```text
+Private Complaint
+      |
+Similarity Detection
+      |
+Many Residents Complained
+      |
+      v
+Public Community Issue
+```
+
+Private Complaints stay private.
+
+The Blotter module therefore does not need to participate in complaint-to-community-issue conversion or similarity logic.
+
+---
+
+# 72. Public Duplicate Detection Remains Separate
+
+Duplicate detection applies only to:
+
+```text
+PUBLIC COMMUNITY CONCERNS
+```
+
+Its purpose is to prevent duplicate public posts from splitting resident support.
+
+It has nothing to do with deciding whether a Blotter should be created.
+
+---
+
+# 73. No Upvotes in Blotter
+
+The distinction should remain extremely clear:
+
+```text
+PUBLIC COMMUNITY CONCERN
+▲ 611 supporters
+```
+
+is valid.
+
+But:
+
+```text
+BLOTTER RECORD
+▲ 611 supporters
+```
+
+should never exist.
+
+Blotter records have no:
+
+- Upvotes
+- Downvotes
+- Popularity score
+- Public comments
+- Trending ranking
+- Election-topic ranking
+
+---
+
+# 74. No Public Blotter Feed
+
+Residents may browse:
+
+```text
+PUBLIC COMMUNITY CONCERNS
+```
+
+They should not browse:
+
+```text
+BARANGAY BLOTTER RECORDS
+```
+
+The two systems serve fundamentally different purposes.
+
+---
+
+# 75. Core Principle: Resident Visibility Choice Is Respected
+
+If a resident selects:
+
+```text
+PRIVATE COMPLAINT
+```
+
+the complaint remains private.
+
+Creating a linked Blotter does not make the complaint public.
+
+Similarly, Blotter information remains confidential.
+
+---
+
+# 76. Core Principle: Referral, Not Conversion
+
+The relationship is:
+
+```text
+Private Complaint
+      |
+      v
+Blotter Referral
+      |
+      v
+Separate Blotter Record
+```
+
+not:
+
+```text
+Private Complaint
+      |
+      v
+Complaint Becomes Blotter
+```
+
+Separate records preserve clear responsibilities and histories.
+
+---
+
+# 77. Core Principle: Public Concern and Blotter Stay Separate
+
+A community problem can be publicly discussed without exposing individual formal incidents.
+
+Example:
+
+```text
+PUBLIC:
+Residents are concerned about poor lighting in an area.
+
+PRIVATE:
+A specific incident at that location is formally recorded.
+```
+
+Both records may coexist.
+
+They should not leak information into each other.
+
+---
+
+# 78. Core Principle: Emergency Response Comes First
+
+```text
+Emergency
+   |
+   v
+Respond First
+   |
+   v
+Document Later
+```
+
+The Blotter supports formal documentation after or alongside the appropriate response.
+
+It never becomes an obstacle to emergency action.
+
+---
+
+# 79. Core Principle: Preserve Formal History
+
+The Blotter should favor:
+
+```text
+Original Record
++
+Supplemental Records
++
+Status History
++
+Audit Trail
+```
+
+over destructive editing.
+
+This protects accountability.
+
+---
+
+# 80. Core Principle: Statements Are Not Automatically Facts
+
+The system should clearly distinguish:
+
+```text
+Party Statement
+Official Administrative Action
+Attached Evidence
+Internal Note
+```
+
+An allegation entered into a Blotter should not be presented by the software as a proven fact.
+
+---
+
+# 81. Complete Updated Workflow
+
+```text
+                    RESIDENT / INCIDENT
+                           |
+             +-------------+-------------+
+             |                           |
+             v                           v
+       CONCERN SUBMISSION           EMERGENCY
+             |                           |
+     +-------+-------+                   v
+     |               |              RESPOND FIRST
+     v               v                   |
+  PRIVATE          PUBLIC                |
+ COMPLAINT        CONCERN                |
+     |               |                   |
+     |               +--> Duplicate      |
+     |                    check against   |
+     |                    PUBLIC only     |
+     |               |                   |
+     |               +--> Upvotes        |
+     |               +--> Polls          |
+     |               +--> Public Updates |
+     |               +--> Resolution     |
+     |                                   |
+     v                                   |
+Barangay Review                           |
+     |                                   |
+ +---+-------------------+               |
+ |                       |               |
+ v                       v               |
+Normal Private       Formal Record       |
+Resolution           Required?           |
+                         |                |
+                   +-----+-----+          |
+                   |           |          |
+                   v           v          |
+                  NO          YES         |
+                   |           |          |
+                   |           v          |
+                   |       BLOTTER <------+
+                   |           |
+                   |     +-----+-----+
+                   |     |     |     |
+                   |     v     v     v
+                   |  Parties Statements Evidence
+                   |           |
+                   |           v
+                   |        Review
+                   |           |
+                   |    +------+------+
+                   |    |             |
+                   |    v             v
+                   | Session       Referral/
+                   | /Mediation    Other Action
+                   |    |
+                   |    v
+                   | Agreement/
+                   | Outcome
+                   |    |
+                   +----+-------------+
+                                |
+                                v
+                              CLOSED
+                                |
+                                v
+                             ARCHIVED
+```
+
+---
+
+# 82. Final Module Philosophy
+
+The refined Blotter module fits the simplified Concerns architecture by maintaining a very clear boundary between three things:
+
+```text
+PRIVATE COMPLAINT
+Resident wants direct, confidential barangay assistance.
+
+PUBLIC COMMUNITY CONCERN
+Resident intentionally raises a community-visible problem that others can support.
+
+BLOTTER
+Barangay formally documents a specific incident, dispute, or occurrence.
+```
+
+A Private Complaint may be **referred and linked** to a Blotter when formal documentation becomes appropriate.
+
+The Private Complaint remains private and continues to exist as its own record.
+
+A Public Community Concern remains part of the public engagement system. It does not become a Blotter because it is popular, critical, duplicated, or highly supported.
+
+If a specific incident connected to a public concern requires formal documentation, officials create a separate confidential Blotter record.
+
+Emergency incidents can likewise produce Blotter records when formal documentation is needed, but immediate response always comes first.
+
+The resulting architecture stays simple:
+
+```text
+PRIVATE COMPLAINT ----+
+                      |
+EMERGENCY INCIDENT ---+----> BLOTTER
+                      |
+AUTHORIZED INTAKE ----+
+
+PUBLIC COMMUNITY CONCERN
+        |
+        +--> Community Engagement
+        +--> Upvotes
+        +--> Polls
+        +--> Public Action
+```
+
+This keeps privacy predictable, avoids unnecessary conversion logic, and gives the Blotter module a focused role as the Barangay Management System's formal, confidential, and auditable incident-record system.
