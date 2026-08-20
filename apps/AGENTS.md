@@ -90,3 +90,4 @@ Check that:
 6. Duplicate logic was avoided.
 7. Relevant tests were updated when needed.
 8. Check if there are existing syntax errors.
+9. Create a md file after implementation to a dedicated folder inside the specific root folder, for example the changes happend in the backend root folder, must be in the backend root folder with dedicated folder. Name should be {YYYY-MM-DD}_{hh_mm_ss}.md
