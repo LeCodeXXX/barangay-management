@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { MfaEnrollment } from "@/features/auth";
 import { PageHeader } from "@/components/ui";
-import { MfaDisableForm } from "@/components/security/mfa-disable-form";
+import { MfaDisableForm } from "@/features/auth/components/mfa-disable-form";
 import Link from "next/link";
 
 export const metadata: Metadata = { title: "Account security" };

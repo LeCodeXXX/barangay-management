@@ -58,6 +58,9 @@ export async function registerClassificationRoutes(
   app.get("/people/classification-definitions", {
     preHandler: protectedBy(PERMISSIONS.CLASSIFICATION_MANAGE_DEFINITIONS),
   }, async (request) => service.listDefinitions(listDefinitionsSchema.parse(request.query).includeInactive));
+  app.get("/people/classification-catalog", {
+    preHandler: protectedBy(PERMISSIONS.CLASSIFICATION_ASSIGN),
+  }, async () => service.listDefinitions(false));
   app.post("/people/classification-definitions", {
     preHandler: protectedBy(PERMISSIONS.CLASSIFICATION_MANAGE_DEFINITIONS),
   }, async (request, reply) => {

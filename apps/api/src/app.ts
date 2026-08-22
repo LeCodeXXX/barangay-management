@@ -12,6 +12,7 @@ import { AccessControlRepository } from "./modules/access-control/access-control
 import { registerAccessControlRoutes } from "./modules/access-control/access-control.routes.js";
 import { AccessControlService } from "./modules/access-control/access-control.service.js";
 import { AccessChangeService } from "./modules/access-control/access-change.service.js";
+import { AccessChangeReviewService } from "./modules/access-control/access-change-review.service.js";
 import { AccessRefinementService } from "./modules/access-control/access-refinement.service.js";
 import { registerAccessRefinementRoutes } from "./modules/access-control/access-refinement.routes.js";
 import { AccessLifecycleService } from "./modules/access-control/access-lifecycle.service.js";
@@ -104,6 +105,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   const accessControlService = new AccessControlService(new AccessControlRepository(prisma), auditService);
   const accessRefinementService = new AccessRefinementService(prisma, auditService);
   const accessChangeService = new AccessChangeService(prisma, auditService, accessRefinementService);
+  const accessChangeReviewService = new AccessChangeReviewService(prisma);
   const accessLifecycleService = new AccessLifecycleService(prisma, auditService);
   const bootstrapGovernanceService = new BootstrapGovernanceService(prisma, auditService);
   const peopleService = new PeopleService(new PeopleRepository(prisma), auditService);
@@ -143,7 +145,14 @@ export async function buildApp(options: BuildAppOptions = {}) {
     identityService,
     authorizationService,
   );
-  await registerAccessControlRoutes(app, accessControlService, accessChangeService, identityService, authorizationService);
+  await registerAccessControlRoutes(
+    app,
+    accessControlService,
+    accessChangeService,
+    accessChangeReviewService,
+    identityService,
+    authorizationService,
+  );
   await registerAccessRefinementRoutes(app, accessRefinementService, identityService, authorizationService);
   await registerBootstrapGovernanceRoutes(
     app,

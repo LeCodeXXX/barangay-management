@@ -4,6 +4,7 @@ import { requireAuthentication } from "../../shared/middleware/authentication.js
 import { requirePermission } from "../../shared/middleware/authorization.js";
 import type { IdentityService } from "../identity/identity.service.js";
 import { AccessControlService } from "./access-control.service.js";
+import type { AccessChangeReviewService } from "./access-change-review.service.js";
 import type { AccessChangeService } from "./access-change.service.js";
 import type { AuthorizationService } from "./authorization.service.js";
 import { PERMISSIONS } from "./permissions.js";
@@ -85,6 +86,7 @@ export async function registerAccessControlRoutes(
   app: FastifyInstance,
   service: AccessControlService,
   changeService: AccessChangeService,
+  changeReviewService: AccessChangeReviewService,
   identityService: IdentityService,
   authorizationService: AuthorizationService,
 ): Promise<void> {
@@ -150,6 +152,13 @@ export async function registerAccessControlRoutes(
   }, async (request) => {
     const query = paginationSchema.parse(request.query);
     return service.listAssignments(query.page, query.pageSize);
+  });
+
+  app.get("/access-control/official-assignments/:assignmentId", {
+    preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_VIEW_ASSIGNMENTS),
+  }, async (request) => {
+    const { assignmentId } = assignmentParams.parse(request.params);
+    return service.getAssignmentReview(assignmentId, request.auth!.accountId);
   });
 
   app.post("/access-control/official-assignments/:assignmentId/approve", {
@@ -239,6 +248,13 @@ export async function registerAccessControlRoutes(
   }, async (request) => {
     const query = changeRequestQuerySchema.parse(request.query);
     return changeService.list(query.status, query.page, query.pageSize);
+  });
+
+  app.get("/access-control/change-requests/:changeRequestId", {
+    preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_APPROVE_CHANGES),
+  }, async (request) => {
+    const { changeRequestId } = changeRequestParams.parse(request.params);
+    return changeReviewService.get(changeRequestId, request.auth!.accountId);
   });
 
   app.post("/access-control/change-requests/:changeRequestId/approve", {

@@ -57,7 +57,7 @@ export function addressFromForm(form: FormData, prefix = ""): Address {
   };
 }
 
-export const householdRelationships: HouseholdRelationship[] = [
+const householdRelationships: HouseholdRelationship[] = [
   "HEAD", "SPOUSE", "CHILD", "PARENT", "SIBLING", "GRANDPARENT", "GRANDCHILD", "RELATIVE", "NON_RELATIVE", "OTHER",
 ];
 
@@ -73,4 +73,3 @@ export function RelationshipSelect({ name = "relationship", includeHead = true, 
     </select>
   );
 }
-

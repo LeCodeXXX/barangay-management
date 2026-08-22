@@ -27,6 +27,48 @@ export class PersonMergeService {
     };
   }
 
+  async list(
+    input: { personId?: string | undefined; status?: "ACTIVE" | "REVERTED" | undefined; page: number; pageSize: number },
+    actorAccountId: string,
+  ) {
+    const where: Prisma.PersonMergeWhereInput = {
+      ...(input.personId
+        ? { OR: [{ sourcePersonId: input.personId }, { targetPersonId: input.personId }] }
+        : {}),
+      ...(input.status === "ACTIVE" ? { revertedAt: null } : {}),
+      ...(input.status === "REVERTED" ? { revertedAt: { not: null } } : {}),
+    };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.personMerge.findMany({
+        where,
+        orderBy: { mergedAt: "desc" },
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize,
+        select: {
+          id: true,
+          reason: true,
+          mergedByAccountId: true,
+          mergedAt: true,
+          revertedByAccountId: true,
+          revertedAt: true,
+          revertReason: true,
+          sourcePerson: { select: personNameSelect },
+          targetPerson: { select: personNameSelect },
+        },
+      }),
+      this.prisma.personMerge.count({ where }),
+    ]);
+    await this.audit.record({
+      actorAccountId,
+      ...(input.personId ? { subjectPersonId: input.personId } : {}),
+      action: "PERSON_MERGE_HISTORY_VIEWED",
+      targetType: "PersonMergeCollection",
+      targetId: input.personId ?? "all",
+      newValue: { status: input.status ?? null, page: input.page, resultCount: items.length },
+    });
+    return { items, page: input.page, pageSize: input.pageSize, total };
+  }
+
   async merge(input: {
     sourcePersonId: string;
     targetPersonId: string;
@@ -173,6 +215,16 @@ const unavailableDownstreamImpact = [
   affectedRecordCount: null,
   note: "Impact counting will activate when this downstream module is implemented.",
 }));
+
+const personNameSelect = {
+  id: true,
+  legalFirstName: true,
+  legalMiddleName: true,
+  legalLastName: true,
+  legalSuffix: true,
+  unstructuredName: true,
+  status: true,
+} satisfies Prisma.PersonSelect;
 
 function ensureDifferentPeople(sourcePersonId: string, targetPersonId: string): void {
   if (sourcePersonId === targetPersonId) throw new ConflictError("A person cannot be merged into the same record.");

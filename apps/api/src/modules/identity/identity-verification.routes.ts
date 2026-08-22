@@ -14,6 +14,13 @@ const createSchema = z.object({
   verificationMethod: z.string().min(3).max(80),
 });
 const paramsSchema = z.object({ verificationId: z.uuid() });
+const listSchema = z.object({
+  status: z.enum(["PENDING", "UNDER_REVIEW", "VERIFIED", "REJECTED", "EXPIRED"]).optional(),
+  personId: z.uuid().optional(),
+  accountId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
 const decisionSchema = z.object({
   reasonCode: z.string().min(2).max(80),
   notes: z.string().max(1000).optional(),
@@ -29,6 +36,13 @@ export async function registerIdentityVerificationRoutes(
     requireAuthentication(identityService),
     requirePermission(authorizationService, PERMISSIONS.IDENTITY_VERIFICATION_REVIEW),
   ];
+  app.get("/identity/verifications", { preHandler }, async (request) => {
+    return service.list(listSchema.parse(request.query), request.auth!.accountId);
+  });
+  app.get("/identity/verifications/:verificationId", { preHandler }, async (request) => {
+    const { verificationId } = paramsSchema.parse(request.params);
+    return service.get(verificationId, request.auth!.accountId);
+  });
   app.post("/identity/verifications", { preHandler }, async (request, reply) => {
     const body = createSchema.parse(request.body);
     const verification = await service.create(body, request.auth!.accountId);

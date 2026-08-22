@@ -25,7 +25,14 @@ export class NonresidentAssessmentService {
         input.registrationRequestId
           ? transaction.residentRegistrationRequest.findUnique({
               where: { id: input.registrationRequestId },
-              select: { id: true, applicantPersonId: true, status: true, submittedByAccountId: true, submissionChannel: true },
+              select: {
+                id: true,
+                applicantPersonId: true,
+                status: true,
+                submittedByAccountId: true,
+                reviewedByAccountId: true,
+                submissionChannel: true,
+              },
             })
           : Promise.resolve(null),
       ]);
@@ -33,8 +40,8 @@ export class NonresidentAssessmentService {
       if (activeResident) throw new ConflictError("An active resident cannot be recorded as a non-resident.");
       if (input.registrationRequestId) {
         if (!registration || registration.applicantPersonId !== personId) throw new NotFoundError("Matching registration request");
-        if (!(registration.status === "SUBMITTED" || registration.status === "UNDER_REVIEW")) {
-          throw new ConflictError("Only an open registration request can receive this assessment.");
+        if (registration.status !== "UNDER_REVIEW" || registration.reviewedByAccountId !== actorAccountId) {
+          throw new ConflictError("Only the assigned reviewer can assess an under-review registration.");
         }
         if (registration.submittedByAccountId === actorAccountId) {
           throw new ConflictError("The registration submitter cannot perform its residency assessment.", "SEPARATION_OF_DUTIES");

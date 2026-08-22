@@ -1,4 +1,4 @@
-import type { PrismaClient, VerificationPurpose } from "@prisma/client";
+import type { PrismaClient, VerificationPurpose, VerificationStatus } from "@prisma/client";
 import { AuditService } from "../audit/audit.service.js";
 import { ConflictError, NotFoundError } from "../../shared/errors/application-error.js";
 import { isDateOnlyExpired } from "../../shared/utils/date-only.js";
@@ -8,6 +8,131 @@ export class IdentityVerificationService {
     private readonly prisma: PrismaClient,
     private readonly audit: AuditService,
   ) {}
+
+  async list(
+    input: {
+      status?: VerificationStatus | undefined;
+      personId?: string | undefined;
+      accountId?: string | undefined;
+      page: number;
+      pageSize: number;
+    },
+    actorAccountId: string,
+  ) {
+    const where = {
+      ...(input.status ? { status: input.status } : {}),
+      ...(input.personId ? { personId: input.personId } : {}),
+      ...(input.accountId ? { accountId: input.accountId } : {}),
+    };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.identityVerification.findMany({
+        where,
+        orderBy: { submittedAt: "desc" },
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize,
+        select: {
+          id: true,
+          purpose: true,
+          status: true,
+          verificationMethod: true,
+          submittedAt: true,
+          reviewedAt: true,
+          expiresAt: true,
+          person: {
+            select: {
+              id: true,
+              legalFirstName: true,
+              legalMiddleName: true,
+              legalLastName: true,
+              legalSuffix: true,
+              unstructuredName: true,
+              status: true,
+            },
+          },
+          account: { select: { id: true, status: true, identityStatus: true, mfaStatus: true } },
+          _count: { select: { evidence: true } },
+        },
+      }),
+      this.prisma.identityVerification.count({ where }),
+    ]);
+    await this.audit.record({
+      actorAccountId,
+      ...(input.personId ? { subjectPersonId: input.personId } : {}),
+      action: "IDENTITY_VERIFICATION_QUEUE_VIEWED",
+      targetType: "IdentityVerificationCollection",
+      targetId: input.personId ?? input.accountId ?? "all",
+      newValue: { status: input.status ?? null, page: input.page, resultCount: items.length },
+    });
+    return { items, page: input.page, pageSize: input.pageSize, total };
+  }
+
+  async get(verificationId: string, actorAccountId: string) {
+    const verification = await this.prisma.identityVerification.findUnique({
+      where: { id: verificationId },
+      select: {
+        id: true,
+        purpose: true,
+        status: true,
+        verificationMethod: true,
+        submittedAt: true,
+        reviewedByAccountId: true,
+        reviewedAt: true,
+        rejectionReasonCode: true,
+        reviewNotes: true,
+        expiresAt: true,
+        person: {
+          select: {
+            id: true,
+            legalFirstName: true,
+            legalMiddleName: true,
+            legalLastName: true,
+            legalSuffix: true,
+            unstructuredName: true,
+            birthDate: true,
+            status: true,
+          },
+        },
+        account: {
+          select: {
+            id: true,
+            status: true,
+            identityStatus: true,
+            mfaStatus: true,
+            personLinks: { where: { status: "ACTIVE" }, select: { personId: true } },
+          },
+        },
+        evidence: {
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            evidenceType: true,
+            issuingAuthority: true,
+            maskedDocumentNumber: true,
+            originalFileName: true,
+            mimeType: true,
+            fileSize: true,
+            issuedAt: true,
+            expiresAt: true,
+            status: true,
+            replacedByEvidenceId: true,
+            statusChangedAt: true,
+            statusReason: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+    if (!verification) throw new NotFoundError("Identity verification");
+    await this.audit.record({
+      actorAccountId,
+      subjectPersonId: verification.person.id,
+      action: "IDENTITY_VERIFICATION_REVIEW_VIEWED",
+      targetType: "IdentityVerification",
+      targetId: verificationId,
+      newValue: { evidenceCount: verification.evidence.length },
+    });
+    return verification;
+  }
 
   async create(input: { personId: string; accountId?: string | undefined; purpose: VerificationPurpose; verificationMethod: string }, actorAccountId: string) {
     const [person, account] = await Promise.all([

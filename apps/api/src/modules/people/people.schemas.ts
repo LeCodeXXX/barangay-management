@@ -110,6 +110,12 @@ export const reactivateResidencySchema = z.object({
 });
 
 export const mergeReviewQuerySchema = z.object({ sourcePersonId: z.uuid(), targetPersonId: z.uuid() });
+export const mergeListQuerySchema = z.object({
+  personId: z.uuid().optional(),
+  status: z.enum(["ACTIVE", "REVERTED"]).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
 export const mergePeopleSchema = mergeReviewQuerySchema.extend({
   reason: z.string().min(10).max(1000),
   reviewedSourceUpdatedAt: z.coerce.date(),

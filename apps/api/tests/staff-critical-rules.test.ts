@@ -50,6 +50,24 @@ test("an actor cannot create an official assignment for their own account", asyn
   }, "account-1"), /own account/i);
 });
 
+test("an official assignment cannot be approved after the person becomes inactive", async () => {
+  const repository = {
+    findAssignment: async () => ({
+      id: "assignment-1",
+      status: "PENDING",
+      createdByAccountId: "creator-1",
+      accountId: "recipient-1",
+      person: { status: "INACTIVE" },
+    }),
+  } as unknown as AccessControlRepository;
+  const service = new AccessControlService(repository, quietAudit);
+
+  await assert.rejects(
+    () => service.approveAssignment("assignment-1", "reviewer-1"),
+    /person record must remain active/i,
+  );
+});
+
 test("the lifecycle sweep expires assignments and their active roles", async () => {
   const auditActions: string[] = [];
   const audit = { record: async (input: { action: string }) => { auditActions.push(input.action); } } as unknown as AuditService;

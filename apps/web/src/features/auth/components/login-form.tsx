@@ -121,7 +121,10 @@ export function LoginForm({ redirectTo = "/dashboard", onSuccess }: LoginFormPro
 }
 
 function safeInternalPath(path: string): string {
-  return path.startsWith("/") && !path.startsWith("//") && !path.includes("\\")
+  const pathname = path.split(/[?#]/u, 1)[0];
+  const isAuthenticationRoute = pathname === "/login" || pathname === "/change-password";
+
+  return path.startsWith("/") && !path.startsWith("//") && !path.includes("\\") && !isAuthenticationRoute
     ? path
     : "/dashboard";
 }

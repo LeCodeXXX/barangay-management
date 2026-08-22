@@ -82,6 +82,50 @@ export class AccessControlService {
     return { items, page, pageSize, total };
   }
 
+  async getAssignmentReview(assignmentId: string, actorAccountId: string) {
+    const assignment = await this.repository.getAssignmentReview(assignmentId);
+    if (!assignment) throw new NotFoundError("Official assignment");
+    const requiresMfa = assignment.roles.some((grant) => grant.role.requiresMfa);
+    const checks = [
+      { code: "PENDING", label: "Assignment is pending", passed: assignment.status === "PENDING" },
+      { code: "SEPARATE_CREATOR", label: "Reviewer did not create the assignment", passed: assignment.createdByAccountId !== actorAccountId },
+      { code: "SEPARATE_RECIPIENT", label: "Reviewer is not the assignment recipient", passed: assignment.account.id !== actorAccountId },
+      { code: "PERSON_ACTIVE", label: "Official's person record is active", passed: assignment.person.status === "ACTIVE" },
+      { code: "ACCOUNT_ACTIVE", label: "Account is active", passed: assignment.account.status === "ACTIVE" },
+      { code: "IDENTITY_VERIFIED", label: "Account identity is verified", passed: assignment.account.identityStatus === "VERIFIED" },
+      {
+        code: "PERSON_LINKED",
+        label: "Account is linked to the official",
+        passed: assignment.account.personLinks.some((link) => link.personId === assignment.person.id),
+      },
+      { code: "POSITION_ACTIVE", label: "Position is active", passed: assignment.position.active },
+      {
+        code: "ROLES_READY",
+        label: "Every role is active and explicitly scoped",
+        passed: assignment.roles.length > 0
+          && assignment.roles.every((grant) => grant.status === "ACTIVE" && grant.role.active && grant.scopes.length > 0),
+      },
+      {
+        code: "DATES_VALID",
+        label: "Assignment has not expired",
+        passed: !assignment.endAt || assignment.endAt > new Date(),
+      },
+      {
+        code: "MFA_READY",
+        label: requiresMfa ? "Required MFA is enrolled" : "No assigned role requires MFA",
+        passed: !requiresMfa || assignment.account.mfaStatus === "ENROLLED",
+      },
+    ];
+    return {
+      ...assignment,
+      review: {
+        canApprove: checks.every((check) => check.passed),
+        checks,
+        temporaryPasswordChanged: !assignment.account.mustChangePassword,
+      },
+    };
+  }
+
   async createRole(
     input: { code: string; name: string; description?: string | undefined; requiresMfa: boolean },
     actorAccountId: string,
@@ -183,6 +227,7 @@ export class AccessControlService {
     if (assignment.status !== "PENDING") throw new ConflictError("Only pending assignments can be approved.");
     if (assignment.createdByAccountId === actorAccountId) throw new ConflictError("The assignment creator cannot approve the same assignment.");
     if (assignment.accountId === actorAccountId) throw new ConflictError("The assignment recipient cannot approve their own assignment.", "SELF_ESCALATION_DENIED");
+    if (assignment.person.status !== "ACTIVE") throw new ConflictError("The official's person record must remain active.");
     if (assignment.roles.length === 0 || assignment.roles.some((role) => role.scopes.length === 0)) {
       throw new ConflictError("The assignment has a role without an explicit scope.");
     }

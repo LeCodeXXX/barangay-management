@@ -11,6 +11,7 @@ import {
   ErrorState,
   Notice,
   Section,
+  dangerButtonClass,
   inputClass,
   labelClass,
   primaryButtonClass,
@@ -81,7 +82,7 @@ export function ResidencyPanel({ person, onChanged }: { person: PersonDetail; on
               <label><span className={labelClass}>End reason</span><select className={inputClass} name="endReason" required><option value="MOVED_OUT">Moved out</option><option value="TRANSFERRED">Transferred</option><option value="DECEASED">Deceased</option><option value="CORRECTION">Correction</option><option value="OTHER">Other</option></select></label>
               <label><span className={labelClass}>Notes</span><textarea className={inputClass} name="notes" maxLength={1000} rows={3} /></label>
               <Notice kind="warning">A deceased decision also marks the person record as deceased. All current household memberships will end.</Notice>
-              <button className="inline-flex min-h-10 items-center rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" disabled={busy}>{busy ? "Processing…" : "End residency"}</button>
+              <button className={dangerButtonClass} disabled={busy}>{busy ? "Processing…" : "End residency"}</button>
             </form>
           </ActionPanel>
         ) : person.residentProfile && person.status === "ACTIVE" ? (

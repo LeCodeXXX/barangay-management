@@ -47,7 +47,12 @@ export interface ManagedAccount {
   lastLoginAt: string | null;
   createdAt: string;
   identifiers: AccountIdentifier[];
-  personLinks: Array<{ person: PersonSummary }>;
+  personLinks: Array<{
+    id: string;
+    status: "ACTIVE";
+    linkedAt: string | null;
+    person: PersonSummary;
+  }>;
   _count: { sessions: number; officialAssignments: number };
 }
 
@@ -120,6 +125,50 @@ export interface OfficialAssignment {
   roles: AssignmentRole[];
 }
 
+export interface AssignmentPermissionOverride {
+  id: string;
+  effect: PermissionEffect;
+  scopeType: ScopeType;
+  scopeValue: string;
+  reason: string;
+  startsAt: string;
+  endsAt: string | null;
+  createdAt: string;
+  permission: Pick<Permission, "id" | "code" | "description" | "riskLevel">;
+}
+
+export interface OfficialAssignmentReview extends Omit<OfficialAssignment, "account" | "position" | "roles"> {
+  sourceOfAuthority: string | null;
+  notes: string | null;
+  createdByAccountId: string;
+  createdAt: string;
+  approvedByAccountId: string | null;
+  approvedAt: string | null;
+  suspendedAt: string | null;
+  suspensionReason: string | null;
+  endedAt: string | null;
+  endReason: string | null;
+  revokedAt: string | null;
+  revocationReason: string | null;
+  person: PersonSummary & { status: string };
+  account: {
+    id: string;
+    status: AccountStatus;
+    identityStatus: IdentityStatus;
+    mfaStatus: MfaStatus;
+    mustChangePassword: boolean;
+    personLinks: Array<{ personId: string }>;
+  };
+  position: RoleSummary & { active: boolean };
+  roles: Array<AssignmentRole & { role: RoleSummary & { active: boolean; requiresMfa: boolean } }>;
+  overrides: AssignmentPermissionOverride[];
+  review: {
+    canApprove: boolean;
+    temporaryPasswordChanged: boolean;
+    checks: Array<{ code: string; label: string; passed: boolean }>;
+  };
+}
+
 export interface RoleDifferences {
   missingDefaultRoles: Array<{ roleId: string; code: string }>;
   additionalAssignedRoles: Array<{ roleId: string; code: string }>;
@@ -147,6 +196,39 @@ export interface AccessChangeRequest {
   reviewedAt: string | null;
   reviewReason: string | null;
   appliedAt: string | null;
+}
+
+export interface AccessChangeReview {
+  id: string;
+  type: AccessChangeType;
+  status: AccessChangeStatus;
+  reason: string;
+  requestedAt: string;
+  reviewedAt: string | null;
+  reviewReason: string | null;
+  appliedAt: string | null;
+  requester: { id: string; person: { id: string; name: string } | null };
+  reviewer: { id: string; person: { id: string; name: string } | null } | null;
+  reviewerIsRequester: boolean;
+  canApprove: boolean;
+  canReject: boolean;
+  stale: boolean;
+  warnings: string[];
+  target: {
+    kind: "ROLE" | "OFFICIAL_ASSIGNMENT" | "ASSIGNMENT_ROLE" | "PERMISSION_OVERRIDE";
+    id: string;
+    label: string;
+    accountId?: string;
+    person?: { id: string; name: string };
+    position?: RoleSummary;
+  };
+  changes: Array<{
+    key: string;
+    label: string;
+    currentValue: string | string[] | null;
+    proposedValue: string | string[] | null;
+    detail?: string;
+  }>;
 }
 
 export interface RoleConflictPolicy {

@@ -32,9 +32,19 @@ export class AccountAdminService {
           identifiers: { select: { type: true, value: true, isPrimary: true, verifiedAt: true } },
           personLinks: {
             where: { status: "ACTIVE" },
-            select: { person: { select: { id: true, legalFirstName: true, legalLastName: true, unstructuredName: true } } },
+            select: {
+              id: true,
+              status: true,
+              linkedAt: true,
+              person: { select: { id: true, legalFirstName: true, legalLastName: true, unstructuredName: true } },
+            },
           },
-          _count: { select: { sessions: true, officialAssignments: true } },
+          _count: {
+            select: {
+              sessions: true,
+              officialAssignments: { where: { status: { in: ["PENDING", "ACTIVE", "SUSPENDED"] } } },
+            },
+          },
         },
       }),
       this.prisma.account.count({ where }),

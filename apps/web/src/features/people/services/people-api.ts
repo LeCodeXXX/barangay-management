@@ -13,80 +13,44 @@ import type {
   PersonDetail,
   PersonInput,
   PersonMutationResult,
+  PersonMergeRecord,
   PersonSummary,
   RegistrationListItem,
+  RegistrationDetail,
   ResidencyAssessment,
   RequestStatus,
   ResidentUpdateDetail,
   ResidentUpdateListItem,
 } from "../types";
-import { notifySessionExpired } from "@/features/auth/session-events";
+import {
+  backendRequest,
+  BrowserApiError as PeopleApiError,
+  jsonBody as json,
+  parseArrayResponse,
+  parseObjectResponse,
+  parsePaginatedResponse,
+} from "@/lib/api/client";
 
-interface BackendErrorBody {
-  error?: { code?: string; message?: string; details?: unknown };
-}
+export { PeopleApiError };
 
-export class PeopleApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly code: string,
-    readonly details?: unknown,
-  ) {
-    super(message);
-    this.name = "PeopleApiError";
-  }
-}
+const INVALID_RESPONSE_CODE = "INVALID_BACKEND_RESPONSE";
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-  headers.set("Accept", "application/json");
-  const response = await fetch(`/api/backend${path}`, {
-    ...init,
-    headers,
-    credentials: "same-origin",
-    cache: "no-store",
-  });
-  const body = response.status === 204 ? null : await response.json().catch(() => null);
-  if (response.status === 401) notifySessionExpired();
-  if (!response.ok) {
-    const failure = body as BackendErrorBody | null;
-    throw new PeopleApiError(
-      failure?.error?.message ?? "The request could not be completed.",
-      response.status,
-      failure?.error?.code ?? "REQUEST_FAILED",
-      failure?.error?.details,
-    );
-  }
-  if (body === null || typeof body !== "object") {
-    throw new PeopleApiError("The server returned an invalid response.", 502, "INVALID_BACKEND_RESPONSE");
-  }
-  return body as T;
+  return backendRequest(path, { ...init, credentials: "same-origin" }, (value) => (
+    parseObjectResponse<T>(value, INVALID_RESPONSE_CODE)
+  ));
 }
 
 async function requestArray<T>(path: string, init: RequestInit = {}): Promise<T[]> {
-  const body = await request<unknown>(path, init);
-  if (!Array.isArray(body)) {
-    throw new PeopleApiError("The server returned an invalid list response.", 502, "INVALID_BACKEND_RESPONSE");
-  }
-  return body as T[];
+  return backendRequest(path, { ...init, credentials: "same-origin" }, (value) => (
+    parseArrayResponse<T>(value, INVALID_RESPONSE_CODE)
+  ));
 }
 
 async function requestPage<T>(path: string): Promise<PaginatedResponse<T>> {
-  const body = await request<unknown>(path);
-  if (!isRecord(body) || !Array.isArray(body.items)
-    || typeof body.page !== "number" || typeof body.pageSize !== "number" || typeof body.total !== "number") {
-    throw new PeopleApiError("The server returned an invalid paginated response.", 502, "INVALID_BACKEND_RESPONSE");
-  }
-  return body as unknown as PaginatedResponse<T>;
+  return backendRequest(path, {}, (value) => parsePaginatedResponse<T>(value, INVALID_RESPONSE_CODE));
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-const json = (value: unknown) => JSON.stringify(value);
 const encoded = (value: string) => encodeURIComponent(value);
 
 export const peopleApi = {
@@ -140,6 +104,18 @@ export const peopleApi = {
     if (status) params.set("status", status);
     return requestPage<RegistrationListItem>(`/resident-registration-requests?${params}`);
   },
+  getRegistration(requestId: string) {
+    return request<RegistrationDetail>(`/resident-registration-requests/${encoded(requestId)}`);
+  },
+  startRegistrationReview(requestId: string) {
+    return request(`/resident-registration-requests/${encoded(requestId)}/start-review`, { method: "POST" });
+  },
+  decideRegistration(requestId: string, decision: "approve" | "reject", input: { reasonCode: string; notes?: string }) {
+    return request(`/resident-registration-requests/${encoded(requestId)}/${decision}`, {
+      method: "POST",
+      body: json(input),
+    });
+  },
   listResidentUpdates(status: string, personId: string, page = 1, pageSize = 25) {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
     if (status) params.set("status", status);
@@ -184,6 +160,9 @@ export const peopleApi = {
     return requestArray<ClassificationDefinition>(
       `/people/classification-definitions?includeInactive=${includeInactive}`,
     );
+  },
+  listClassificationCatalog() {
+    return requestArray<ClassificationDefinition>("/people/classification-catalog");
   },
   createClassificationDefinition(input: {
     code: string;
@@ -295,6 +274,14 @@ export const peopleApi = {
         reviewedTargetUpdatedAt: review.target.updatedAt,
       }),
     });
+  },
+  listMerges(status: "ACTIVE" | "REVERTED" | "" = "", page = 1, pageSize = 25) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (status) params.set("status", status);
+    return requestPage<PersonMergeRecord>(`/people/merges?${params}`);
+  },
+  revertMerge(mergeId: string, reason: string) {
+    return request(`/people/merges/${encoded(mergeId)}/revert`, { method: "POST", body: json({ reason }) });
   },
 };
 

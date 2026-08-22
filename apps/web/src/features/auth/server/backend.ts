@@ -42,10 +42,3 @@ export function extractBackendRefreshToken(response: Response): string | undefin
   const match = setCookie.match(/(?:^|,\s*|;\s*)barangay_refresh=([^;,]*)/i);
   return match?.[1] || undefined;
 }
-
-export function clientMetadataHeaders(request: NextRequest): Headers {
-  const headers = new Headers({ Accept: "application/json" });
-  const contentType = request.headers.get("content-type");
-  if (contentType) headers.set("Content-Type", contentType);
-  return headers;
-}

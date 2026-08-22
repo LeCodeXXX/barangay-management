@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { ConflictError, NotFoundError } from "../../shared/errors/application-error.js";
 import { AuditService } from "../audit/audit.service.js";
+import { isDateOnlyExpired } from "../../shared/utils/date-only.js";
 
 export class AccountLinkService {
   constructor(
@@ -28,14 +29,16 @@ export class AccountLinkService {
             status: "VERIFIED",
             purpose: { in: ["ACCOUNT_LINK", "GENERAL_IDENTITY"] },
           },
-          select: { id: true },
+          select: { id: true, expiresAt: true },
         }),
         transaction.accountPersonLink.findFirst({ where: { accountId, status: "ACTIVE" }, select: { id: true } }),
         transaction.accountPersonLink.findFirst({ where: { personId, status: "ACTIVE" }, select: { id: true } }),
       ]);
       if (!account) throw new NotFoundError("Active verified account");
       if (!person) throw new NotFoundError("Active person");
-      if (!verification) throw new ConflictError("A verified identity case for this exact account and person is required.");
+      if (!verification || (verification.expiresAt && isDateOnlyExpired(verification.expiresAt, new Date()))) {
+        throw new ConflictError("An active verified identity case for this exact account and person is required.");
+      }
       if (accountLink || personLink) throw new ConflictError("The account or person already has an active link.");
       const link = await transaction.accountPersonLink.create({
         data: { accountId, personId, status: "ACTIVE", linkedByAccountId: actorAccountId, linkedAt: new Date() },

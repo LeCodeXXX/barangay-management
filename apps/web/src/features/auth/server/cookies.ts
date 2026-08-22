@@ -69,7 +69,3 @@ export function readRefreshToken(request: NextRequest): string | undefined {
 export function readPasswordChangeRequired(request: NextRequest): boolean {
   return request.cookies.get(AUTH_COOKIE_NAMES.passwordChangeRequired)?.value === "1";
 }
-
-export function readMfaVerified(request: NextRequest): boolean {
-  return request.cookies.get(AUTH_COOKIE_NAMES.mfaVerified)?.value === "1";
-}

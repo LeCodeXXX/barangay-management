@@ -6,11 +6,13 @@ import { getPeopleError, peopleApi, type PeopleApiError } from "../services/peop
 import type { MergeReview, PersonSummary } from "../types";
 import { formatDate, humanize, personDisplayName } from "../utils";
 import { PersonLookup } from "./person-lookup";
+import { MergeHistory } from "./merge-history";
 import {
   ErrorState,
   Notice,
   PageHeader,
   StatusBadge,
+  dangerButtonClass,
   inputClass,
   labelClass,
   primaryButtonClass,
@@ -55,7 +57,7 @@ export function DuplicateMerge({ initialSourcePersonId }: { initialSourcePersonI
   return (
     <div>
       <PageHeader title="Duplicate-person merge" description="Review both records immediately before merging. Historical references remain attached to the source record while future work uses the canonical target." backHref="/people" />
-      <Notice kind="warning" title="Choose direction carefully">Source becomes the inactive alias. Target remains the canonical active record. This frontend intentionally does not expose merge reversion.</Notice>
+      <Notice kind="warning" title="Choose direction carefully">Source becomes the inactive alias. Target remains the canonical active record. Authorized staff can review and revert an eligible merge in the history below.</Notice>
       {error ? <div className="mt-4"><ErrorState error={error} compact /></div> : null}
       {error?.status === 409 ? <div className="mt-3"><Notice kind="warning">A record changed after review or another lifecycle rule blocked the merge. Select both records and review them again.</Notice></div> : null}
       {mergeId ? (
@@ -79,9 +81,10 @@ export function DuplicateMerge({ initialSourcePersonId }: { initialSourcePersonI
           {review.blockers.length ? <Notice kind="error" title="Merge blocked"><ul className="list-disc space-y-1 pl-5">{review.blockers.map((blocker) => <li key={blocker}>{blocker}</li>)}</ul></Notice> : <Notice kind="success">No source-authority blocker was found at review time. The backend will validate both records again during merge.</Notice>}
           <section className="rounded-lg border border-slate-200 p-4"><h2 className="font-semibold text-slate-950">Downstream impact availability</h2><div className="mt-3 overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="border-b border-slate-200 text-xs uppercase text-slate-500"><tr><th className="py-2 pr-4">Module</th><th className="py-2 pr-4">Count</th><th className="py-2">Note</th></tr></thead><tbody className="divide-y divide-slate-200">{review.downstreamImpact.map((impact) => <tr key={impact.module}><td className="py-3 pr-4 font-medium">{humanize(impact.module.replaceAll("-", " "))}</td><td className="py-3 pr-4">{impact.available ? impact.affectedRecordCount : "Unavailable"}</td><td className="py-3 text-slate-600">{impact.note}</td></tr>)}</tbody></table></div></section>
           <Notice>{review.mergeBehavior}</Notice>
-          {!review.blockers.length ? <form className="max-w-2xl space-y-3 rounded-lg border border-red-200 p-4" onSubmit={merge}><label><span className={labelClass}>Merge reason</span><textarea className={inputClass} name="reason" minLength={10} maxLength={1000} rows={4} required /></label><button className="inline-flex min-h-10 items-center rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" disabled={busy}>{busy ? "Merging…" : "Confirm merge"}</button></form> : null}
+          {!review.blockers.length ? <form className="max-w-2xl space-y-3 rounded-lg border border-red-200 p-4" onSubmit={merge}><label><span className={labelClass}>Merge reason</span><textarea className={inputClass} name="reason" minLength={10} maxLength={1000} rows={4} required /></label><button className={dangerButtonClass} disabled={busy}>{busy ? "Merging…" : "Confirm merge"}</button></form> : null}
         </div>
       ) : null}
+      <div className="mt-10 border-t border-slate-200 pt-8"><MergeHistory key={mergeId || "merge-history"} /></div>
     </div>
   );
 }

@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { AuthApiError, disableMfaEnrollment, useAuth } from "@/features/auth";
 import { Alert, Button, FieldFrame, Input } from "@/components/ui";
+import { AuthApiError, disableMfaEnrollment } from "../auth-api";
+import { useAuth } from "../auth-provider";
 
 export function MfaDisableForm() {
   const auth = useAuth();

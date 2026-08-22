@@ -25,6 +25,24 @@ The web app runs at `http://localhost:3000` by default. The example configuratio
 - The backend remains authoritative for authentication, permissions, scope, separation of duties, and validation
 - URL parameters drive supported directory and audit filters
 
+### Why these folders exist
+
+```text
+src/
+├── app/             URLs, layouts, loading states, and same-origin API routes
+├── features/        Business screens and feature-specific API calls
+│   ├── auth/          Login, session, password, and MFA behavior
+│   ├── people/        People Data staff workflows
+│   └── administration/ Staff accounts, access control, and audit
+├── components/      UI shared by more than one feature
+├── lib/             Shared technical utilities
+└── test/            Browser-test setup
+```
+
+Small files under `app/` are intentional Next.js route entry points. They keep URL definitions separate from feature logic and should remain thin. Files under `features/auth/server/` are the browser-facing authentication boundary: they validate same-origin requests, refresh sessions, and keep access and refresh tokens in `HttpOnly` cookies. They are security-focused modules, not duplicate backend authentication.
+
+At this phase, add code to an existing feature unless it is reused across features. Do not create a shared abstraction for a single screen.
+
 ## Implemented staff areas
 
 - Login, refresh, logout, forced password change, MFA enrollment and disablement

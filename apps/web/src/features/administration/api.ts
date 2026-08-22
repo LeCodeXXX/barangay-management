@@ -1,5 +1,6 @@
 import type {
   AccessChangeRequest,
+  AccessChangeReview,
   AccessChangeStatus,
   AccountSession,
   AccountStatus,
@@ -7,6 +8,7 @@ import type {
   AuditEvent,
   ManagedAccount,
   OfficialAssignment,
+  OfficialAssignmentReview,
   PaginatedResponse,
   PendingChangeReceipt,
   Permission,
@@ -17,92 +19,23 @@ import type {
   RoleDifferences,
   ScopeType,
 } from "./types";
-import { notifySessionExpired } from "@/features/auth/session-events";
+import {
+  backendRequest,
+  BrowserApiError as AdministrationApiError,
+  buildQueryString as queryString,
+  jsonBody,
+  parseArrayResponse as parseArray,
+  parseObjectResponse as parseObject,
+  parsePaginatedResponse as parsePaginated,
+} from "@/lib/api/client";
 
-interface ApiErrorPayload {
-  error?: { code?: string; message?: string; details?: unknown };
-}
-
-export class AdministrationApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly code: string,
-    readonly details?: unknown,
-  ) {
-    super(message);
-    this.name = "AdministrationApiError";
-  }
-}
-
-function backendPath(path: string): string {
-  return `/api/backend/${path.replace(/^\//u, "")}`;
-}
+export { AdministrationApiError };
 
 async function request<T>(path: string, init: RequestInit = {}, parse?: (value: unknown) => T): Promise<T> {
-  const headers = new Headers(init.headers);
-  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-  headers.set("Accept", "application/json");
-
-  const response = await fetch(backendPath(path), {
+  return backendRequest(path, {
     ...init,
-    headers,
     credentials: "include",
-    cache: "no-store",
-  });
-
-  if (response.status === 401) notifySessionExpired();
-  if (!response.ok) {
-    const payload = await response.json().catch(() => ({})) as ApiErrorPayload;
-    throw new AdministrationApiError(
-      payload.error?.message ?? "The request could not be completed.",
-      response.status,
-      payload.error?.code ?? "REQUEST_FAILED",
-      payload.error?.details,
-    );
-  }
-
-  if (response.status === 204) return undefined as T;
-  const payload: unknown = await response.json();
-  return parse ? parse(payload) : payload as T;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function parseObject<T>(value: unknown): T {
-  if (!isRecord(value)) throw new AdministrationApiError("The server returned an invalid response.", 502, "INVALID_RESPONSE");
-  return value as T;
-}
-
-function parseArray<T>(value: unknown): T[] {
-  if (!Array.isArray(value)) throw new AdministrationApiError("The server returned an invalid list response.", 502, "INVALID_RESPONSE");
-  return value as T[];
-}
-
-function parsePaginated<T>(value: unknown): PaginatedResponse<T> {
-  if (!isRecord(value)
-    || !Array.isArray(value.items)
-    || typeof value.page !== "number"
-    || typeof value.pageSize !== "number"
-    || typeof value.total !== "number") {
-    throw new AdministrationApiError("The server returned an invalid paginated response.", 502, "INVALID_RESPONSE");
-  }
-  return value as unknown as PaginatedResponse<T>;
-}
-
-function queryString(values: Record<string, string | number | boolean | undefined>): string {
-  const params = new URLSearchParams();
-  Object.entries(values).forEach(([key, value]) => {
-    if (value !== undefined && value !== "") params.set(key, String(value));
-  });
-  const query = params.toString();
-  return query ? `?${query}` : "";
-}
-
-function jsonBody(value: unknown): string {
-  return JSON.stringify(value);
+  }, parse);
 }
 
 export const administrationApi = {
@@ -138,6 +71,19 @@ export const administrationApi = {
       `identity/accounts/${accountId}/sessions/revoke-all`,
       { method: "POST", body: jsonBody({ reason }) }, parseObject,
     );
+  },
+  linkAccountToPerson(accountId: string, personId: string, identityVerificationId: string, reason: string) {
+    return request<{ id: string; accountId: string; personId: string; status: string }>(
+      `identity/accounts/${accountId}/person-link`,
+      { method: "POST", body: jsonBody({ personId, identityVerificationId, reason }) },
+      parseObject,
+    );
+  },
+  revokeAccountLink(linkId: string, reason: string) {
+    return request<{ id: string; status: string; unlinkedAt: string }>(`identity/account-links/${linkId}/revoke`, {
+      method: "POST",
+      body: jsonBody({ reason }),
+    }, parseObject);
   },
 
   listPositions() {
@@ -186,6 +132,9 @@ export const administrationApi = {
       `access-control/official-assignments${queryString({ page, pageSize })}`,
       {}, parsePaginated,
     );
+  },
+  getAssignment(assignmentId: string) {
+    return request<OfficialAssignmentReview>(`access-control/official-assignments/${assignmentId}`, {}, parseObject);
   },
   createAssignment(body: {
     personId: string;
@@ -259,12 +208,21 @@ export const administrationApi = {
       body: jsonBody(body),
     }, parseObject);
   },
+  requestPermissionOverrideRevocation(overrideId: string, reason: string) {
+    return request<PendingChangeReceipt>(`access-control/permission-overrides/${overrideId}/revoke`, {
+      method: "POST",
+      body: jsonBody({ reason }),
+    }, parseObject);
+  },
 
   listChangeRequests(status: AccessChangeStatus | undefined, page: number, pageSize = 25) {
     return request<PaginatedResponse<AccessChangeRequest>>(
       `access-control/change-requests${queryString({ status, page, pageSize })}`,
       {}, parsePaginated,
     );
+  },
+  getChangeRequestReview(id: string) {
+    return request<AccessChangeReview>(`access-control/change-requests/${id}`, {}, parseObject);
   },
   approveChangeRequest(id: string) {
     return request<{ id: string; status: string; appliedAt: string }>(`access-control/change-requests/${id}/approve`, {

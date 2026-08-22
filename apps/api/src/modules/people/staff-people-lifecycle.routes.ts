@@ -8,6 +8,7 @@ import type { PersonMergeService } from "./person-merge.service.js";
 import type { ResidentLifecycleService } from "./resident-lifecycle.service.js";
 import {
   endResidencySchema,
+  mergeListQuerySchema,
   mergeParamsSchema,
   mergePeopleSchema,
   mergeReviewQuerySchema,
@@ -47,6 +48,13 @@ export async function registerStaffPeopleLifecycleRoutes(
   }, async (request) => {
     const query = mergeReviewQuerySchema.parse(request.query);
     return personMerge.review(query.sourcePersonId, query.targetPersonId);
+  });
+
+  app.get("/people/merges", {
+    preHandler: protectedBy(PERMISSIONS.PEOPLE_MERGE),
+  }, async (request) => {
+    const query = mergeListQuerySchema.parse(request.query);
+    return personMerge.list(query, request.auth!.accountId);
   });
 
   app.post("/people/merges", {

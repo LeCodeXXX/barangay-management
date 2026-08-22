@@ -11,6 +11,7 @@ import {
   LoadingState,
   Notice,
   Section,
+  dangerButtonClass,
   inputClass,
   labelClass,
   primaryButtonClass,
@@ -131,7 +132,7 @@ function ContactAction({ summary, action, contact, busy, onSubmit, danger = fals
         {action === "verify" ? <label><span className={labelClass}>Verification method</span><input className={inputClass} name="verificationMethod" minLength={3} maxLength={80} required placeholder="e.g. OTP witnessed" /></label> : null}
         {action === "replace" ? <label><span className={labelClass}>Replacement value</span><input className={inputClass} name="value" minLength={5} maxLength={320} required /></label> : null}
         <label><span className={labelClass}>Reason</span><textarea className={inputClass} name="reason" minLength={5} maxLength={500} rows={2} required /></label>
-        <button className={danger ? "inline-flex min-h-10 items-center rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60" : secondaryButtonClass} disabled={busy}>Confirm</button>
+        <button className={danger ? dangerButtonClass : secondaryButtonClass} disabled={busy}>Confirm</button>
       </form>
     </ActionPanel>
   );

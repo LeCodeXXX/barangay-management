@@ -9,7 +9,6 @@ interface LoginPageProps {
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const query = await searchParams;
-  const nextPath = safeNextPath(query.next);
 
   return (
     <main className="grid min-h-screen bg-slate-100 lg:grid-cols-[minmax(300px,0.85fr)_minmax(420px,1.15fr)]">
@@ -39,15 +38,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               Password changed. Sign in again with your new password.
             </p>
           ) : null}
-          <div className="mt-6"><LoginForm redirectTo={nextPath} /></div>
+          <div className="mt-6"><LoginForm redirectTo={query.next} /></div>
         </div>
       </section>
     </main>
   );
-}
-
-function safeNextPath(value?: string): string {
-  return value?.startsWith("/") && !value.startsWith("//") && !value.includes("\\")
-    ? value
-    : "/dashboard";
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 import { POST as login } from "@/app/api/session/login/route";
+import { POST as changePassword } from "@/app/api/session/change-password/route";
 import { applySessionCookies } from "./cookies";
 import { exchangeLogin, exchangeRefresh, invalidateRefreshToken } from "./session-exchange";
 
@@ -34,6 +35,23 @@ describe("auth BFF session exchange", () => {
     expect(JSON.stringify(body)).not.toContain("access-token-secret");
     expect(JSON.stringify(body)).not.toContain("refresh-token-secret");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("overwrites a stale password-change flag after the backend confirms the new login", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(authResponse({
+      accessToken: "new-access-token",
+      expiresIn: "15m",
+      mustChangePassword: false,
+      mfaVerified: false,
+    }, "new-refresh-token")));
+
+    const response = await login(loginRequest({
+      identifier: "staff@example.gov.ph",
+      password: "new-password-value",
+    }, "barangay_web_password_change_required=1"));
+
+    expect(await response.json()).toMatchObject({ mustChangePassword: false });
+    expect(response.headers.get("set-cookie")).toContain("barangay_web_password_change_required=0");
   });
 
   it("rejects invalid login input before calling the API", async () => {
@@ -159,6 +177,32 @@ describe("auth BFF session exchange", () => {
 
     await expect(exchange).resolves.toMatchObject({ ok: false, status: 401 });
   });
+
+  it("clears every web-session cookie after a successful password change", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 })));
+
+    const response = await changePassword(new NextRequest("http://localhost/api/session/change-password", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost",
+        "Sec-Fetch-Site": "same-origin",
+        Cookie: [
+          "barangay_web_access=old-access",
+          "barangay_web_refresh=old-refresh",
+          "barangay_web_password_change_required=1",
+          "barangay_web_mfa_verified=0",
+        ].join("; "),
+      },
+      body: JSON.stringify({
+        currentPassword: "temporary-password",
+        newPassword: "new-password-value",
+      }),
+    }));
+
+    expect(response.status).toBe(204);
+    expect((response.headers.get("set-cookie") ?? "").match(/Max-Age=0/gi)).toHaveLength(4);
+  });
 });
 
 describe("auth cookies", () => {
@@ -191,13 +235,14 @@ describe("auth cookies", () => {
   });
 });
 
-function loginRequest(body: object): NextRequest {
+function loginRequest(body: object, cookie?: string): NextRequest {
   return new NextRequest("http://localhost/api/session/login", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Origin: "http://localhost",
       "Sec-Fetch-Site": "same-origin",
+      ...(cookie ? { Cookie: cookie } : {}),
     },
     body: JSON.stringify(body),
   });

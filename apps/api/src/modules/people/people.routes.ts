@@ -92,6 +92,20 @@ export async function registerPeopleRoutes(
     return service.listRegistrations(query.status, query.page, query.pageSize);
   });
 
+  app.get("/resident-registration-requests/:requestId", {
+    preHandler: protectedBy(PERMISSIONS.RESIDENT_REGISTRATION_REVIEW),
+  }, async (request) => {
+    const { requestId } = registrationParamsSchema.parse(request.params);
+    return service.getRegistration(requestId, request.auth!.accountId);
+  });
+
+  app.post("/resident-registration-requests/:requestId/start-review", {
+    preHandler: protectedBy(PERMISSIONS.RESIDENT_REGISTRATION_REVIEW),
+  }, async (request) => {
+    const { requestId } = registrationParamsSchema.parse(request.params);
+    return service.startRegistrationReview(requestId, request.auth!.accountId);
+  });
+
   app.post("/resident-registration-requests/:requestId/submit", {
     preHandler: protectedBy(PERMISSIONS.RESIDENT_REGISTRATION_CREATE),
   }, async (request) => {

@@ -18,8 +18,7 @@ const workflowGroups = [
     description: "Manage staff identity and temporary official authority.",
     links: [
       { label: "Manage accounts", href: "/accounts", detail: "Review masked accounts and active sessions." },
-      { label: "Official assignments", href: "/access-control/assignments", detail: "Create and manage scoped appointments." },
-      { label: "Pending access changes", href: "/access-control/change-requests", detail: "Independently approve or reject authority changes." },
+      { label: "Access control", href: "/access-control", detail: "Manage assignments, roles, positions, policies, and pending changes." },
       { label: "Audit log", href: "/audit", detail: "Trace sensitive actions and authority at the time." },
     ],
   },

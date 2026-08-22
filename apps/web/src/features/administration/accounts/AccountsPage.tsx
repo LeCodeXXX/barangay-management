@@ -16,10 +16,12 @@ import {
   ReasonDialog,
   type ReasonAction,
   StatusBadge,
+  SuccessMessage,
   inputClassName,
   labelClassName,
   secondaryButtonClassName,
 } from "../ui";
+import { AccountLinkDialog } from "./AccountLinkDialog";
 
 const statuses: AccountStatus[] = ["PENDING_VERIFICATION", "ACTIVE", "SUSPENDED", "DISABLED", "CLOSED"];
 
@@ -34,6 +36,8 @@ export function AccountsPage() {
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [action, setAction] = useState<ReasonAction | null>(null);
+  const [linkTarget, setLinkTarget] = useState<ManagedAccount | null>(null);
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,12 +89,29 @@ export function AccountsPage() {
     });
   }
 
+  function openUnlink(account: ManagedAccount) {
+    const activeLink = account.personLinks[0];
+    if (!activeLink) return;
+    setAction({
+      title: "Revoke account-person link",
+      description: "This revokes active sessions. End all current official assignments before unlinking the account.",
+      confirmLabel: "Revoke link",
+      destructive: true,
+      onConfirm: async (reason) => {
+        await administrationApi.revokeAccountLink(activeLink.id, reason);
+        setNotice("Account-person link revoked.");
+        await load();
+      },
+    });
+  }
+
   return (
     <div className="space-y-6">
       <PageHeading
         title="Staff accounts"
         description="Review masked account identifiers, identity and MFA readiness, account status, and active login sessions. Account actions never change official assignments."
       />
+      {notice ? <SuccessMessage>{notice}</SuccessMessage> : null}
 
       <Panel className="p-4">
         <label className={labelClassName} htmlFor="account-status">Account status</label>
@@ -114,6 +135,8 @@ export function AccountsPage() {
                 account={account}
                 onStatusAction={(nextAction) => openStatusAction(account, nextAction)}
                 onMfaRecovery={() => openMfaRecovery(account)}
+                onLink={() => setLinkTarget(account)}
+                onUnlink={() => openUnlink(account)}
               />
             ))}
           </div>
@@ -121,16 +144,20 @@ export function AccountsPage() {
         {data ? <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(nextPage) => updateQuery(status, nextPage)} /> : null}
       </Panel>
       <ReasonDialog action={action} onClose={() => setAction(null)} />
+      {linkTarget ? <AccountLinkDialog account={linkTarget} onClose={() => setLinkTarget(null)} onLinked={async () => { setNotice("Account linked to the verified person."); await load(); }} /> : null}
     </div>
   );
 }
 
-function AccountRow({ account, onStatusAction, onMfaRecovery }: {
+function AccountRow({ account, onStatusAction, onMfaRecovery, onLink, onUnlink }: {
   account: ManagedAccount;
   onStatusAction: (action: "suspend" | "disable" | "restore" | "close") => void;
   onMfaRecovery: () => void;
+  onLink: () => void;
+  onUnlink: () => void;
 }) {
-  const person = account.personLinks[0]?.person;
+  const activeLink = account.personLinks[0];
+  const person = activeLink?.person;
   const primaryIdentifier = account.identifiers.find((identifier) => identifier.isPrimary) ?? account.identifiers[0];
   return (
     <article className="p-4 sm:p-5">
@@ -146,6 +173,8 @@ function AccountRow({ account, onStatusAction, onMfaRecovery }: {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link className={secondaryButtonClassName} href={`/accounts/${account.id}/sessions`}>Sessions ({account._count.sessions})</Link>
+          {!activeLink && account.status === "ACTIVE" && account.identityStatus === "VERIFIED" ? <button className={secondaryButtonClassName} type="button" onClick={onLink}>Link person</button> : null}
+          {activeLink ? <button className={secondaryButtonClassName} type="button" disabled={account._count.officialAssignments > 0} title={account._count.officialAssignments > 0 ? "End current official assignments before unlinking." : undefined} onClick={onUnlink}>Unlink person</button> : null}
           {account.status === "ACTIVE" ? <button className={secondaryButtonClassName} type="button" onClick={() => onStatusAction("suspend")}>Suspend</button> : null}
           {(["PENDING_VERIFICATION", "ACTIVE", "SUSPENDED"] as AccountStatus[]).includes(account.status) ? <button className={secondaryButtonClassName} type="button" onClick={() => onStatusAction("disable")}>Disable</button> : null}
           {(["SUSPENDED", "DISABLED"] as AccountStatus[]).includes(account.status) ? <button className={secondaryButtonClassName} type="button" onClick={() => onStatusAction("restore")}>Restore</button> : null}
@@ -156,7 +185,7 @@ function AccountRow({ account, onStatusAction, onMfaRecovery }: {
       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
         <Detail label="MFA"><StatusBadge value={account.mfaStatus} /></Detail>
         <Detail label="Password">{account.mustChangePassword ? "Change required" : "Ready"}</Detail>
-        <Detail label="Assignments">{account._count.officialAssignments}</Detail>
+        <Detail label="Current assignments">{account._count.officialAssignments}</Detail>
         <Detail label="Last login">{formatDateTime(account.lastLoginAt)}</Detail>
         <Detail label="Created">{formatDateTime(account.createdAt)}</Detail>
       </dl>

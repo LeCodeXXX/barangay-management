@@ -80,7 +80,7 @@ export function ResidentRegistrationWizard({ personId }: { personId: string }) {
       });
       setRequestId(request.id);
       setStep(4);
-      setMessage("Draft registration created. Add supporting evidence if available, then submit it before leaving this screen.");
+      setMessage("Draft registration created. Add supporting evidence and submit it here, or return to the draft from the registration queue.");
     } catch (failure) { setError(getPeopleError(failure)); }
     finally { setBusy(false); }
   }
@@ -128,7 +128,7 @@ export function ResidentRegistrationWizard({ personId }: { personId: string }) {
           <form className="space-y-5" onSubmit={saveIntake}>
             <div><h2 className="text-lg font-semibold text-slate-950">Confirm intake channel</h2><p className="mt-1 text-sm text-slate-600">This staff interface never records the citizen-app channel.</p></div>
             <label><span className={labelClass}>Submission channel</span><select className={inputClass} name="submissionChannel" defaultValue={draft.submissionChannel}><option value="WALK_IN">Walk-in</option><option value="STAFF_ASSISTED">Staff-assisted</option></select></label>
-            <label><span className={labelClass}>Existing verified account ID (optional)</span><input className={inputClass} name="accountId" defaultValue={draft.accountId ?? ""} placeholder="UUID" /><span className="mt-1 block text-xs text-slate-500">Only provide an account already linked to this person. This workflow does not search or create accounts.</span></label>
+            <label><span className={labelClass}>Existing verified account ID (optional)</span><input className={inputClass} name="accountId" defaultValue={draft.accountId ?? ""} placeholder="UUID" /><span className="mt-1 block text-xs text-slate-500">Provide an active, identity-verified account for this person. Approval can create its person link when it is not linked to someone else.</span></label>
             <button className={primaryButtonClass}>Continue</button>
           </form>
         ) : null}
@@ -147,7 +147,7 @@ export function ResidentRegistrationWizard({ personId }: { personId: string }) {
               <label><span className={labelClass}>Proposed household ID</span><input className={inputClass} name="householdId" placeholder="Optional UUID" /></label>
               <label><span className={labelClass}>Relationship to household head</span><RelationshipSelect name="householdRelationship" required={false} /></label>
             </div>
-            <Notice kind="warning">The next step creates a draft server record. Complete evidence upload and submission in this session because the current API does not provide a registration-detail recovery endpoint.</Notice>
+            <Notice kind="warning">The next step creates a draft server record. If you leave before submission, reopen the draft from the registration queue.</Notice>
             <div className="flex gap-2"><button type="button" className={secondaryButtonClass} onClick={() => setStep(2)}>Back</button><button className={primaryButtonClass} disabled={busy}>{busy ? "Creating…" : "Create draft"}</button></div>
           </form>
         ) : null}
@@ -175,4 +175,3 @@ export function ResidentRegistrationWizard({ personId }: { personId: string }) {
     </div>
   );
 }
-

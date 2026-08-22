@@ -197,6 +197,49 @@ export interface RegistrationListItem {
   applicantPerson: PersonName;
 }
 
+export interface RegistrationDetail {
+  id: string;
+  status: RequestStatus;
+  submissionChannel: IntakeChannel;
+  residentSince: string;
+  submittedByAccountId: string | null;
+  receivedByAccountId: string | null;
+  submittedAt: string | null;
+  reviewedByAccountId: string | null;
+  reviewedAt: string | null;
+  decisionReasonCode: string | null;
+  reviewNotes: string | null;
+  resultingResidentProfileId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  applicantPerson: PersonName & {
+    birthDate: string | null;
+    sexAtBirth: string | null;
+    status: PersonStatus;
+    residentProfile: ResidentProfileSummary | null;
+  };
+  account: {
+    id: string;
+    status: string;
+    identityStatus: string;
+    mfaStatus: string;
+    personLinks: Array<{ personId: string }>;
+  } | null;
+  proposedAddress: Address;
+  proposedHouseholdId: string | null;
+  proposedHousehold: { id: string; householdNumber: string; status: HouseholdStatus } | null;
+  proposedHouseholdRelationship: HouseholdRelationship | null;
+  evidence: EvidenceRecord[];
+  assessments: Array<{
+    id: string;
+    result: "VERIFIED_RESIDENT" | "CONFIRMED_NON_RESIDENT" | "INSUFFICIENT_EVIDENCE";
+    reasonCode: string;
+    notes: string | null;
+    assessedAt: string;
+    assessedByAccountId: string;
+  }>;
+}
+
 export interface ResidentUpdateListItem {
   id: string;
   status: Exclude<RequestStatus, "DRAFT">;
@@ -243,4 +286,16 @@ export interface MergeReview {
     note: string;
   }>;
   mergeBehavior: string;
+}
+
+export interface PersonMergeRecord {
+  id: string;
+  reason: string;
+  mergedByAccountId: string;
+  mergedAt: string;
+  revertedByAccountId: string | null;
+  revertedAt: string | null;
+  revertReason: string | null;
+  sourcePerson: PersonName & { status: PersonStatus };
+  targetPerson: PersonName & { status: PersonStatus };
 }

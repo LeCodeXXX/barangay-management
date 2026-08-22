@@ -147,6 +147,115 @@ export class PeopleService {
     return updated;
   }
 
+  async getRegistration(requestId: string, actorAccountId: string) {
+    const registration = await this.repository.prisma.residentRegistrationRequest.findUnique({
+      where: { id: requestId },
+      select: {
+        id: true,
+        status: true,
+        submissionChannel: true,
+        residentSince: true,
+        submittedByAccountId: true,
+        receivedByAccountId: true,
+        submittedAt: true,
+        reviewedByAccountId: true,
+        reviewedAt: true,
+        decisionReasonCode: true,
+        reviewNotes: true,
+        resultingResidentProfileId: true,
+        createdAt: true,
+        updatedAt: true,
+        applicantPerson: {
+          select: {
+            id: true,
+            legalFirstName: true,
+            legalMiddleName: true,
+            legalLastName: true,
+            legalSuffix: true,
+            unstructuredName: true,
+            birthDate: true,
+            sexAtBirth: true,
+            status: true,
+            residentProfile: { select: { residentNumber: true, status: true } },
+          },
+        },
+        account: {
+          select: {
+            id: true,
+            status: true,
+            identityStatus: true,
+            mfaStatus: true,
+            personLinks: { where: { status: "ACTIVE" }, select: { personId: true } },
+          },
+        },
+        proposedAddress: true,
+        proposedHouseholdId: true,
+        proposedHouseholdRelationship: true,
+        evidence: { select: registrationEvidenceSelect, orderBy: { createdAt: "desc" } },
+        assessments: {
+          orderBy: { assessedAt: "desc" },
+          select: {
+            id: true,
+            result: true,
+            reasonCode: true,
+            notes: true,
+            assessedAt: true,
+            assessedByAccountId: true,
+          },
+        },
+      },
+    });
+    if (!registration) throw new NotFoundError("Resident registration request");
+    const proposedHousehold = registration.proposedHouseholdId
+      ? await this.repository.prisma.household.findUnique({
+          where: { id: registration.proposedHouseholdId },
+          select: { id: true, householdNumber: true, status: true },
+        })
+      : null;
+    await this.audit.record({
+      actorAccountId,
+      subjectPersonId: registration.applicantPerson.id,
+      action: "RESIDENT_REGISTRATION_REVIEW_VIEWED",
+      targetType: "ResidentRegistrationRequest",
+      targetId: requestId,
+      intakeChannel: registration.submissionChannel,
+    });
+    return { ...registration, proposedHousehold };
+  }
+
+  async startRegistrationReview(requestId: string, actorAccountId: string) {
+    const registration = await this.repository.prisma.residentRegistrationRequest.findUnique({
+      where: { id: requestId },
+      select: {
+        id: true,
+        applicantPersonId: true,
+        status: true,
+        submittedByAccountId: true,
+        submissionChannel: true,
+      },
+    });
+    if (!registration) throw new NotFoundError("Resident registration request");
+    if (registration.status !== "SUBMITTED") throw new ConflictError("Only a submitted registration can enter review.");
+    if (registration.submittedByAccountId === actorAccountId) {
+      throw new ConflictError("The registration submitter cannot review the same request.", "SEPARATION_OF_DUTIES");
+    }
+    const claimed = await this.repository.prisma.residentRegistrationRequest.updateMany({
+      where: { id: requestId, status: "SUBMITTED" },
+      data: { status: "UNDER_REVIEW", reviewedByAccountId: actorAccountId },
+    });
+    if (claimed.count !== 1) throw new ConflictError("This registration was already claimed for review.");
+    const updated = { id: requestId, status: "UNDER_REVIEW" as const, reviewedByAccountId: actorAccountId };
+    await this.audit.record({
+      actorAccountId,
+      subjectPersonId: registration.applicantPersonId,
+      action: "RESIDENT_REGISTRATION_REVIEW_STARTED",
+      targetType: "ResidentRegistrationRequest",
+      targetId: requestId,
+      intakeChannel: registration.submissionChannel,
+    });
+    return updated;
+  }
+
   async approveRegistration(requestId: string, input: { reasonCode: string; notes?: string | undefined }, actorAccountId: string) {
     return this.repository.transaction(async (transaction) => {
       const request = await transaction.residentRegistrationRequest.findUnique({
@@ -154,8 +263,8 @@ export class PeopleService {
         include: { applicantPerson: true },
       });
       if (!request) throw new NotFoundError("Resident registration request");
-      if (!(["SUBMITTED", "UNDER_REVIEW"] as const).includes(request.status as "SUBMITTED" | "UNDER_REVIEW")) {
-        throw new ConflictError("Only submitted or under-review registrations can be approved.");
+      if (request.status !== "UNDER_REVIEW" || request.reviewedByAccountId !== actorAccountId) {
+        throw new ConflictError("Only the assigned reviewer can approve an under-review registration.");
       }
       if (request.submittedByAccountId === actorAccountId) {
         throw new ConflictError("The registration submitter cannot approve the same request.", "SEPARATION_OF_DUTIES");
@@ -271,11 +380,18 @@ export class PeopleService {
   async rejectRegistration(requestId: string, input: { reasonCode: string; notes?: string | undefined }, actorAccountId: string) {
     const request = await this.repository.prisma.residentRegistrationRequest.findUnique({
       where: { id: requestId },
-      select: { id: true, applicantPersonId: true, status: true, submissionChannel: true, submittedByAccountId: true },
+      select: {
+        id: true,
+        applicantPersonId: true,
+        status: true,
+        submissionChannel: true,
+        submittedByAccountId: true,
+        reviewedByAccountId: true,
+      },
     });
     if (!request) throw new NotFoundError("Resident registration request");
-    if (!(["SUBMITTED", "UNDER_REVIEW"] as const).includes(request.status as "SUBMITTED" | "UNDER_REVIEW")) {
-      throw new ConflictError("Only submitted or under-review registrations can be rejected.");
+    if (request.status !== "UNDER_REVIEW" || request.reviewedByAccountId !== actorAccountId) {
+      throw new ConflictError("Only the assigned reviewer can reject an under-review registration.");
     }
     if (request.submittedByAccountId === actorAccountId) {
       throw new ConflictError("The registration submitter cannot reject the same request.", "SEPARATION_OF_DUTIES");
@@ -438,6 +554,20 @@ export class PeopleService {
     return updated;
   }
 }
+
+const registrationEvidenceSelect = {
+  id: true,
+  evidenceType: true,
+  issuingAuthority: true,
+  maskedDocumentNumber: true,
+  originalFileName: true,
+  mimeType: true,
+  fileSize: true,
+  issuedAt: true,
+  expiresAt: true,
+  status: true,
+  createdAt: true,
+} satisfies Prisma.VerificationEvidenceSelect;
 
 function normalizedPersonName(input: Partial<CreatePersonInput>): string {
   return normalizeName(input.unstructuredName

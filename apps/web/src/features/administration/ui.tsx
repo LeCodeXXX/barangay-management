@@ -134,55 +134,6 @@ export interface ReasonAction {
   onConfirm: (reason: string) => Promise<void>;
 }
 
-export interface ConfirmAction {
-  title: string;
-  description: string;
-  confirmLabel: string;
-  destructive?: boolean;
-  onConfirm: () => Promise<void>;
-}
-
-export function ConfirmDialog({ action, onClose }: { action: ConfirmAction | null; onClose: () => void }) {
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const titleId = useId();
-
-  if (!action) return null;
-
-  function close() {
-    setSubmitting(false);
-    setError(null);
-    onClose();
-  }
-
-  async function confirm() {
-    if (!action) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await action.onConfirm();
-      close();
-    } catch (caughtError) {
-      setError(caughtError);
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 sm:items-center sm:p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-lg rounded-t-xl bg-white p-5 shadow-xl sm:rounded-xl">
-        <h2 id={titleId} className="text-lg font-semibold text-slate-950">{action.title}</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">{action.description}</p>
-        {error ? <div className="mt-4"><ErrorMessage error={error} /></div> : null}
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" className={secondaryButtonClassName} onClick={close} disabled={submitting}>Cancel</button>
-          <button type="button" className={action.destructive ? dangerButtonClassName : primaryButtonClassName} onClick={() => void confirm()} disabled={submitting}>{submitting ? "Working…" : action.confirmLabel}</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function ReasonDialog({ action, onClose }: { action: ReasonAction | null; onClose: () => void }) {
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);

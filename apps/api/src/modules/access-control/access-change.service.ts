@@ -1,5 +1,4 @@
 import type { PermissionEffect, Prisma, PrismaClient, ScopeType } from "@prisma/client";
-import { z } from "zod";
 import { ConflictError, NotFoundError } from "../../shared/errors/application-error.js";
 import { AuditService } from "../audit/audit.service.js";
 import { AccessRefinementService } from "./access-refinement.service.js";
@@ -14,6 +13,13 @@ import {
   validateContainedDates,
   validateRoleScopes,
 } from "./access-change.helpers.js";
+import {
+  assignmentRolePayloadSchema,
+  assignmentRoleRevocationPayloadSchema,
+  overridePayloadSchema,
+  overrideRevocationPayloadSchema,
+  rolePermissionsPayloadSchema,
+} from "./access-change.schemas.js";
 import { assertNoRoleConflicts } from "./role-conflict.rules.js";
 
 interface RoleScopeInput {
@@ -39,35 +45,6 @@ interface OverrideInput {
   startsAt: Date;
   endsAt?: Date | undefined;
 }
-
-const permissionItemSchema = z.object({ permissionId: z.uuid(), effect: z.enum(["ALLOW", "DENY"]) });
-const rolePermissionsPayloadSchema = z.object({
-  permissions: z.array(permissionItemSchema),
-  expectedCurrent: z.array(permissionItemSchema),
-});
-const scopePayloadSchema = z.object({
-  scopeType: z.enum(["BARANGAY", "PUROK", "PROGRAM", "COMMITTEE", "MODULE", "RECORD", "SHIFT"]),
-  scopeValue: z.string(),
-  startsAt: z.coerce.date().optional(),
-  endsAt: z.coerce.date().optional(),
-});
-const assignmentRolePayloadSchema = z.object({
-  roleId: z.uuid(),
-  startsAt: z.coerce.date(),
-  endsAt: z.coerce.date().optional(),
-  scopes: z.array(scopePayloadSchema).min(1),
-});
-const assignmentRoleRevocationPayloadSchema = z.object({ assignmentRoleId: z.uuid() });
-const overridePayloadSchema = z.object({
-  permissionId: z.uuid(),
-  effect: z.enum(["ALLOW", "DENY"]),
-  scopeType: z.enum(["BARANGAY", "PUROK", "PROGRAM", "COMMITTEE", "MODULE", "RECORD", "SHIFT"]),
-  scopeValue: z.string(),
-  reason: z.string(),
-  startsAt: z.coerce.date(),
-  endsAt: z.coerce.date().optional(),
-});
-const overrideRevocationPayloadSchema = z.object({ overrideId: z.uuid() });
 
 export class AccessChangeService {
   constructor(

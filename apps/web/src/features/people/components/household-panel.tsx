@@ -13,6 +13,7 @@ import {
   Notice,
   Section,
   StatusBadge,
+  dangerButtonClass,
   inputClass,
   labelClass,
   primaryButtonClass,
@@ -251,7 +252,7 @@ function MemberRelationship({ memberId, busy, onSubmit }: { memberId: string; bu
 }
 
 function EndMember({ memberId, busy, onSubmit }: { memberId: string; busy: boolean; onSubmit: (memberId: string, action: "end", event: FormEvent<HTMLFormElement>) => void }) {
-  return <ActionPanel summary="End membership" danger><form className="min-w-56 space-y-3" onSubmit={(event) => void onSubmit(memberId, "end", event)}><label><span className={labelClass}>End date</span><input className={inputClass} name="leftAt" type="date" max={todayDateInput()} defaultValue={todayDateInput()} required /></label><ReasonField /><button className="inline-flex min-h-10 items-center rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60" disabled={busy}>End membership</button></form></ActionPanel>;
+  return <ActionPanel summary="End membership" danger><form className="min-w-56 space-y-3" onSubmit={(event) => void onSubmit(memberId, "end", event)}><label><span className={labelClass}>End date</span><input className={inputClass} name="leftAt" type="date" max={todayDateInput()} defaultValue={todayDateInput()} required /></label><ReasonField /><button className={dangerButtonClass} disabled={busy}>End membership</button></form></ActionPanel>;
 }
 
 function Relocate({ busy, onSubmit }: { busy: boolean; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {

@@ -80,6 +80,79 @@ export class AccessControlRepository {
     });
   }
 
+  getAssignmentReview(id: string) {
+    return this.prisma.officialAssignment.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        status: true,
+        startAt: true,
+        endAt: true,
+        sourceOfAuthority: true,
+        notes: true,
+        createdByAccountId: true,
+        createdAt: true,
+        approvedByAccountId: true,
+        approvedAt: true,
+        suspendedAt: true,
+        suspensionReason: true,
+        endedAt: true,
+        endReason: true,
+        revokedAt: true,
+        revocationReason: true,
+        person: {
+          select: {
+            id: true,
+            legalFirstName: true,
+            legalLastName: true,
+            unstructuredName: true,
+            status: true,
+          },
+        },
+        account: {
+          select: {
+            id: true,
+            status: true,
+            identityStatus: true,
+            mfaStatus: true,
+            mustChangePassword: true,
+            personLinks: { where: { status: "ACTIVE" }, select: { personId: true } },
+          },
+        },
+        position: { select: { id: true, code: true, name: true, active: true } },
+        roles: {
+          orderBy: { grantedAt: "asc" },
+          select: {
+            id: true,
+            status: true,
+            startsAt: true,
+            endsAt: true,
+            role: { select: { id: true, code: true, name: true, active: true, requiresMfa: true } },
+            scopes: {
+              orderBy: [{ scopeType: "asc" }, { scopeValue: "asc" }],
+              select: { id: true, scopeType: true, scopeValue: true, startsAt: true, endsAt: true },
+            },
+          },
+        },
+        overrides: {
+          where: { revokedAt: null },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            effect: true,
+            scopeType: true,
+            scopeValue: true,
+            reason: true,
+            startsAt: true,
+            endsAt: true,
+            createdAt: true,
+            permission: { select: { id: true, code: true, description: true, riskLevel: true } },
+          },
+        },
+      },
+    });
+  }
+
   createRole(data: { code: string; name: string; description?: string | undefined; requiresMfa: boolean }) {
     return this.prisma.role.create({
       data: {
@@ -104,6 +177,7 @@ export class AccessControlRepository {
         startAt: true,
         endAt: true,
         createdByAccountId: true,
+        person: { select: { status: true } },
         account: {
           select: {
             status: true,

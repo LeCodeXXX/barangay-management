@@ -13,6 +13,7 @@ import {
   Notice,
   PageHeader,
   StatusBadge,
+  dangerButtonClass,
   inputClass,
   labelClass,
   primaryButtonClass,
@@ -126,5 +127,5 @@ function displayValue(value: unknown): string {
 function Detail({ label, value }: { label: string; value?: string | null }) { return <div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 break-words text-slate-800">{value || "Not recorded"}</dd></div>; }
 
 function DecisionForm({ decision, busy, onSubmit }: { decision: "approve" | "reject"; busy: boolean; onSubmit: (decision: "approve" | "reject", event: FormEvent<HTMLFormElement>) => void }) {
-  return <ActionPanel summary={decision === "approve" ? "Approve and apply corrections" : "Reject request"} danger={decision === "reject"}><form className="space-y-3" onSubmit={(event) => void onSubmit(decision, event)}><label><span className={labelClass}>Decision reason code</span><input className={inputClass} name="reasonCode" minLength={2} maxLength={80} required placeholder={decision === "approve" ? "VERIFIED_CORRECTION" : "INSUFFICIENT_EVIDENCE"} /></label><label><span className={labelClass}>Review notes</span><textarea className={inputClass} name="notes" maxLength={1000} rows={3} /></label><Notice kind="warning">Approval is atomic and will fail if the resident state changed after submission.</Notice><button className={decision === "approve" ? primaryButtonClass : "inline-flex min-h-10 items-center rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"} disabled={busy}>{busy ? "Processing…" : decision === "approve" ? "Approve request" : "Reject request"}</button></form></ActionPanel>;
+  return <ActionPanel summary={decision === "approve" ? "Approve and apply corrections" : "Reject request"} danger={decision === "reject"}><form className="space-y-3" onSubmit={(event) => void onSubmit(decision, event)}><label><span className={labelClass}>Decision reason code</span><input className={inputClass} name="reasonCode" minLength={2} maxLength={80} required placeholder={decision === "approve" ? "VERIFIED_CORRECTION" : "INSUFFICIENT_EVIDENCE"} /></label><label><span className={labelClass}>Review notes</span><textarea className={inputClass} name="notes" maxLength={1000} rows={3} /></label><Notice kind="warning">Approval is atomic and will fail if the resident state changed after submission.</Notice><button className={decision === "approve" ? primaryButtonClass : dangerButtonClass} disabled={busy}>{busy ? "Processing…" : decision === "approve" ? "Approve request" : "Reject request"}</button></form></ActionPanel>;
 }

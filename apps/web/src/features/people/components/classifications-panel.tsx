@@ -21,7 +21,6 @@ import {
 export function ClassificationsPanel({ personId }: { personId: string }) {
   const [items, setItems] = useState<PersonClassification[]>([]);
   const [definitions, setDefinitions] = useState<ClassificationDefinition[]>([]);
-  const [definitionsDenied, setDefinitionsDenied] = useState(false);
   const [includeHistory, setIncludeHistory] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -31,16 +30,12 @@ export function ClassificationsPanel({ personId }: { personId: string }) {
   const load = useCallback(async () => {
     setLoading(true); setError(null);
     try {
-      const assignments = await peopleApi.listClassifications(personId, includeHistory);
+      const [assignments, catalog] = await Promise.all([
+        peopleApi.listClassifications(personId, includeHistory),
+        peopleApi.listClassificationCatalog(),
+      ]);
       setItems(assignments);
-      try {
-        setDefinitions(await peopleApi.listClassificationDefinitions());
-        setDefinitionsDenied(false);
-      } catch (failure) {
-        const definitionError = getPeopleError(failure);
-        if (definitionError.status === 403) setDefinitionsDenied(true);
-        else throw definitionError;
-      }
+      setDefinitions(catalog);
     } catch (failure) { setError(getPeopleError(failure)); }
     finally { setLoading(false); }
   }, [includeHistory, personId]);
@@ -102,7 +97,6 @@ export function ClassificationsPanel({ personId }: { personId: string }) {
     >
       {message ? <div className="mb-4"><Notice kind="success">{message}</Notice></div> : null}
       {error ? <div className="mb-4"><ErrorState error={error} onRetry={error.status === 403 ? undefined : () => void load()} compact /></div> : null}
-      {definitionsDenied && !error ? <div className="mb-4"><Notice kind="warning">Your assignment permission does not include access to the classification-definition catalog. Enter a known active definition ID to assign one.</Notice></div> : null}
       {loading ? <LoadingState label="Loading classifications" /> : null}
       {!loading && !error && items.length === 0 ? <EmptyState title="No classifications" description="There are no current classification assignments for this resident." /> : null}
       {!loading && items.length ? (
@@ -134,16 +128,18 @@ export function ClassificationsPanel({ personId }: { personId: string }) {
           ))}
         </ul>
       ) : null}
-      {error?.status === 403 ? null : (
+      {error?.status === 403 ? null : definitions.length ? (
         <ActionPanel summary="Assign a classification">
           <form className="grid gap-4 sm:grid-cols-3" onSubmit={assign}>
-            <label className="sm:col-span-3"><span className={labelClass}>Classification</span>{definitions.length ? <select className={inputClass} name="classificationId" required><option value="">Select definition</option>{definitions.map((definition) => <option key={definition.id} value={definition.id}>{definition.name} ({definition.code})</option>)}</select> : <input className={inputClass} name="classificationId" required placeholder="Active classification definition UUID" />}</label>
+            <label className="sm:col-span-3"><span className={labelClass}>Classification</span><select className={inputClass} name="classificationId" required><option value="">Select definition</option>{definitions.map((definition) => <option key={definition.id} value={definition.id}>{definition.name} ({definition.code})</option>)}</select></label>
             <label><span className={labelClass}>Valid from</span><input className={inputClass} name="validFrom" type="date" max={todayDateInput()} defaultValue={todayDateInput()} required /></label>
             <label><span className={labelClass}>Valid until (optional)</span><input className={inputClass} name="validUntil" type="date" /></label>
             <div className="flex items-end"><button className={primaryButtonClass} disabled={busy}>Assign pending</button></div>
           </form>
         </ActionPanel>
-      )}
+      ) : !loading && !error ? (
+        <Notice kind="warning">No active classification definitions are available. Create one in the classification catalog before assigning it to a person.</Notice>
+      ) : null}
     </Section>
   );
 }

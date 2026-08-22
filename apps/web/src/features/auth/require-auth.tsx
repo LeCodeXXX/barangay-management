@@ -21,7 +21,11 @@ export function RequireAuth({
 
   useEffect(() => {
     if (auth.status === "unauthenticated") {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      router.replace(
+        allowPasswordChangeRequired
+          ? "/login"
+          : `/login?next=${encodeURIComponent(pathname)}`,
+      );
     } else if (
       auth.status === "authenticated"
       && auth.mustChangePassword

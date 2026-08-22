@@ -22,6 +22,7 @@ import {
 import { ResidencyPanel } from "./residency-panel";
 import { ResidencyAssessmentsPanel } from "./residency-assessments-panel";
 import { StaffAccountProvisioningPanel } from "./staff-account-provisioning-panel";
+import { PersonIdentityPanel } from "@/features/identity/components/PersonIdentityPanel";
 
 export function PersonWorkspace({ personId }: { personId: string }) {
   const [person, setPerson] = useState<PersonDetail | null>(null);
@@ -94,6 +95,7 @@ export function PersonWorkspace({ personId }: { personId: string }) {
       {person.householdMemberships !== undefined ? <HouseholdPanel person={person} onChanged={load} /> : null}
       <ContactsPanel personId={person.id} />
       <ClassificationsPanel personId={person.id} />
+      {person.status === "ACTIVE" ? <PersonIdentityPanel personId={person.id} /> : null}
       {person.status === "ACTIVE" ? <StaffAccountProvisioningPanel personId={person.id} /> : null}
     </div>
   );
