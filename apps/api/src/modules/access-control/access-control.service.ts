@@ -2,6 +2,7 @@ import type { ScopeType } from "@prisma/client";
 import { AuditService } from "../audit/audit.service.js";
 import { ConflictError, NotFoundError } from "../../shared/errors/application-error.js";
 import { AccessControlRepository } from "./access-control.repository.js";
+import { assertNoRoleConflicts } from "./role-conflict.rules.js";
 
 interface RoleScopeInput {
   scopeType: ScopeType;
@@ -132,6 +133,7 @@ export class AccessControlService {
       if (!account) throw new ConflictError("The account must be active, identity-verified, and linked to the person.");
       if (!position) throw new NotFoundError("Position");
       if (roleCount !== input.roles.length) throw new ConflictError("One or more roles are missing or inactive.");
+      await assertNoRoleConflicts(transaction, input.accountId, undefined, input.roles);
 
       const assignment = await transaction.officialAssignment.create({
         data: {
@@ -184,6 +186,9 @@ export class AccessControlService {
     if (assignment.roles.length === 0 || assignment.roles.some((role) => role.scopes.length === 0)) {
       throw new ConflictError("The assignment has a role without an explicit scope.");
     }
+    if (!assignment.position.active || assignment.roles.some((role) => !role.role.active)) {
+      throw new ConflictError("The assignment position and all roles must remain active.");
+    }
     if (assignment.endAt && assignment.endAt <= new Date()) throw new ConflictError("An expired assignment cannot be approved.");
     if (assignment.account.status !== "ACTIVE"
       || assignment.account.identityStatus !== "VERIFIED"
@@ -193,6 +198,12 @@ export class AccessControlService {
     if (assignment.roles.some((role) => role.role.requiresMfa) && assignment.account.mfaStatus !== "ENROLLED") {
       throw new ConflictError("The assigned account must enroll MFA before this assignment can be activated.", "TARGET_MFA_REQUIRED");
     }
+    await assertNoRoleConflicts(
+      this.repository.prisma,
+      assignment.accountId,
+      assignment.id,
+      assignment.roles.map((role) => ({ roleId: role.roleId, startsAt: role.startsAt, endsAt: role.endsAt })),
+    );
     const updated = await this.repository.prisma.officialAssignment.update({
       where: { id: assignmentId },
       data: { status: "ACTIVE", approvedByAccountId: actorAccountId, approvedAt: new Date() },

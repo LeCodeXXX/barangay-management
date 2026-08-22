@@ -1,6 +1,7 @@
 import type { PrismaClient, VerificationPurpose } from "@prisma/client";
 import { AuditService } from "../audit/audit.service.js";
 import { ConflictError, NotFoundError } from "../../shared/errors/application-error.js";
+import { isDateOnlyExpired } from "../../shared/utils/date-only.js";
 
 export class IdentityVerificationService {
   constructor(
@@ -40,11 +41,22 @@ export class IdentityVerificationService {
     return this.prisma.$transaction(async (transaction) => {
       const verification = await transaction.identityVerification.findUnique({
         where: { id: verificationId },
-        select: { id: true, personId: true, accountId: true, status: true },
+        select: {
+          id: true,
+          personId: true,
+          accountId: true,
+          status: true,
+          evidence: { where: { status: "ACTIVE" }, select: { id: true, expiresAt: true } },
+        },
       });
       if (!verification) throw new NotFoundError("Identity verification");
       if (!(["PENDING", "UNDER_REVIEW"] as const).includes(verification.status as "PENDING" | "UNDER_REVIEW")) {
         throw new ConflictError("This identity verification already has a final decision.");
+      }
+      if (input.approved) {
+        const now = new Date();
+        const usableEvidence = verification.evidence.some((item) => !item.expiresAt || !isDateOnlyExpired(item.expiresAt, now));
+        if (!usableEvidence) throw new ConflictError("Active, non-expired evidence is required for identity approval.");
       }
       const status = input.approved ? "VERIFIED" : "REJECTED";
       const updated = await transaction.identityVerification.update({

@@ -2,6 +2,7 @@ import type { PermissionEffect, Prisma, PrismaClient, ScopeType } from "@prisma/
 import { z } from "zod";
 import { ConflictError, NotFoundError } from "../../shared/errors/application-error.js";
 import { AuditService } from "../audit/audit.service.js";
+import { AccessRefinementService } from "./access-refinement.service.js";
 import {
   actorHoldsRole,
   createPendingChange,
@@ -11,7 +12,9 @@ import {
   sortPermissionItems,
   uniquePermissionItems,
   validateContainedDates,
+  validateRoleScopes,
 } from "./access-change.helpers.js";
+import { assertNoRoleConflicts } from "./role-conflict.rules.js";
 
 interface RoleScopeInput {
   scopeType: ScopeType;
@@ -70,6 +73,7 @@ export class AccessChangeService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly audit: AuditService,
+    private readonly refinements = new AccessRefinementService(prisma, audit),
   ) {}
 
   async requestRolePermissions(
@@ -135,6 +139,7 @@ export class AccessChangeService {
       if (assignment.accountId === actorAccountId) throw new ConflictError("You cannot add authority to your own assignment.", "SELF_ESCALATION_DENIED");
       await requireEligibleOfficialAccount(transaction, assignment.accountId, assignment.personId);
       validateContainedDates(input.startsAt, input.endsAt, assignment.startAt, assignment.endAt);
+      validateRoleScopes(input.scopes, input.startsAt, input.endsAt);
       const role = await transaction.role.findFirst({
         where: { id: input.roleId, active: true },
         select: { id: true, requiresMfa: true },
@@ -142,10 +147,11 @@ export class AccessChangeService {
       if (!role) throw new NotFoundError("Active role");
       if (role.requiresMfa) await requireTargetMfa(transaction, assignment.accountId);
       const duplicate = await transaction.assignmentRole.findFirst({
-        where: { officialAssignmentId: assignmentId, roleId: input.roleId, status: "ACTIVE" },
+        where: { officialAssignmentId: assignmentId, roleId: input.roleId, status: { in: ["ACTIVE", "SUSPENDED"] } },
         select: { id: true },
       });
-      if (duplicate) throw new ConflictError("This assignment already has the active role.");
+      if (duplicate) throw new ConflictError("This assignment already has a current or suspended grant for the role.");
+      await assertNoRoleConflicts(transaction, assignment.accountId, assignment.id, [input]);
       const request = await createPendingChange(
         transaction,
         "ASSIGNMENT_ROLE_GRANT",
@@ -334,6 +340,8 @@ export class AccessChangeService {
         subjectPersonId = await this.applyAssignmentRole(transaction, request.targetId, request.payload, actorAccountId);
       } else if (request.type === "ASSIGNMENT_ROLE_REVOKE") {
         subjectPersonId = await this.applyAssignmentRoleRevocation(transaction, request.payload, request.reason, actorAccountId);
+      } else if (request.type === "ASSIGNMENT_ROLE_SCOPES_REPLACE" || request.type === "ASSIGNMENT_ROLE_RESTORE") {
+        subjectPersonId = await this.refinements.applyChange(transaction, request, actorAccountId);
       } else if (request.type === "PERMISSION_OVERRIDE_GRANT") {
         subjectPersonId = await this.applyOverride(transaction, request.targetId, request.payload, actorAccountId);
       } else {
@@ -429,9 +437,16 @@ export class AccessChangeService {
     if (assignment.accountId === actorAccountId) throw new ConflictError("You cannot approve authority for your own assignment.", "SELF_ESCALATION_DENIED");
     await requireEligibleOfficialAccount(transaction, assignment.accountId, assignment.personId);
     validateContainedDates(payload.startsAt, payload.endsAt, assignment.startAt, assignment.endAt);
+    validateRoleScopes(payload.scopes, payload.startsAt, payload.endsAt);
     const role = await transaction.role.findFirst({ where: { id: payload.roleId, active: true }, select: { requiresMfa: true } });
     if (!role) throw new NotFoundError("Active role");
     if (role.requiresMfa) await requireTargetMfa(transaction, assignment.accountId);
+    await assertNoRoleConflicts(transaction, assignment.accountId, assignmentId, [payload]);
+    const duplicate = await transaction.assignmentRole.findFirst({
+      where: { officialAssignmentId: assignmentId, roleId: payload.roleId, status: { in: ["ACTIVE", "SUSPENDED"] } },
+      select: { id: true },
+    });
+    if (duplicate) throw new ConflictError("The assignment already has a current or suspended grant for this role.", "STALE_ACCESS_CHANGE");
     const grant = await transaction.assignmentRole.create({
       data: {
         officialAssignmentId: assignmentId,

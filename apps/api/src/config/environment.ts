@@ -9,6 +9,7 @@ const environmentSchema = z.object({
   ACCESS_TOKEN_TTL: z.string().default("15m"),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   MFA_ENCRYPTION_KEY: z.string().min(32).optional(),
+  PEOPLE_DATA_ENCRYPTION_KEY: z.string().min(32).optional(),
   MFA_SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(12),
   ACCESS_LIFECYCLE_SWEEP_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
   COOKIE_SECURE: z.stringbool().default(false),
@@ -25,9 +26,17 @@ const environmentSchema = z.object({
       message: "A separate MFA encryption key is required in production.",
     });
   }
+  if (config.NODE_ENV === "production" && !config.PEOPLE_DATA_ENCRYPTION_KEY) {
+    context.addIssue({
+      code: "custom",
+      path: ["PEOPLE_DATA_ENCRYPTION_KEY"],
+      message: "A separate people-data encryption key is required in production.",
+    });
+  }
 }).transform((config) => ({
   ...config,
   MFA_ENCRYPTION_KEY: config.MFA_ENCRYPTION_KEY ?? config.JWT_ACCESS_SECRET,
+  PEOPLE_DATA_ENCRYPTION_KEY: config.PEOPLE_DATA_ENCRYPTION_KEY ?? config.MFA_ENCRYPTION_KEY ?? config.JWT_ACCESS_SECRET,
 }));
 
 export type AppConfig = z.infer<typeof environmentSchema>;

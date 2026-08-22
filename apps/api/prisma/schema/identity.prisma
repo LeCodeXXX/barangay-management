@@ -9,6 +9,13 @@ model Account {
   securityVersion      Int                           @default(1)
   identityStatus       VerificationStatus            @default(PENDING)
   mfaStatus            MfaStatus                     @default(NOT_ENROLLED)
+  statusChangedAt      DateTime?
+  statusChangedByAccountId String?                   @db.Uuid
+  statusReason         String?                       @db.VarChar(500)
+  closedAt             DateTime?
+  recoveryRequiredAt   DateTime?
+  recoveryRequiredByAccountId String?                @db.Uuid
+  recoveryReason       String?                       @db.VarChar(500)
   lastLoginAt          DateTime?
   createdAt            DateTime                      @default(now())
   updatedAt            DateTime                      @updatedAt
@@ -73,6 +80,7 @@ model AuthSession {
   rotatedAt        DateTime?
   revokedAt        DateTime?
   revocationReason String?   @db.VarChar(200)
+  revokedByAccountId String? @db.Uuid
   mfaVerifiedAt    DateTime?
   ipAddress        String?   @db.VarChar(64)
   userAgent        String?   @db.VarChar(500)

@@ -107,6 +107,13 @@ enum ClassificationStatus {
   REVOKED
 }
 
+enum EvidenceStatus {
+  ACTIVE
+  REPLACED
+  EXPIRED
+  INVALIDATED
+}
+
 enum RequestStatus {
   DRAFT
   SUBMITTED
@@ -142,6 +149,8 @@ enum AccessControlChangeType {
   ROLE_PERMISSIONS_REPLACE
   ASSIGNMENT_ROLE_GRANT
   ASSIGNMENT_ROLE_REVOKE
+  ASSIGNMENT_ROLE_SCOPES_REPLACE
+  ASSIGNMENT_ROLE_RESTORE
   PERMISSION_OVERRIDE_GRANT
   PERMISSION_OVERRIDE_REVOKE
 }
@@ -179,6 +188,11 @@ enum AssignmentRoleStatus {
   ENDED
   REVOKED
   EXPIRED
+}
+
+enum RoleConflictMode {
+  SAME_ASSIGNMENT
+  SAME_ACCOUNT
 }
 
 enum PermissionEffect {

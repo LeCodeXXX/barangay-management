@@ -6,6 +6,9 @@ model Position {
   active       Boolean               @default(true)
   createdAt    DateTime              @default(now())
   updatedAt    DateTime              @updatedAt
+  deactivatedAt DateTime?
+  deactivatedByAccountId String?     @db.Uuid
+  deactivationReason String?         @db.VarChar(500)
   defaultRoles PositionDefaultRole[]
   assignments  OfficialAssignment[]
 }
@@ -19,9 +22,14 @@ model Role {
   active      Boolean               @default(true)
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
+  deactivatedAt DateTime?
+  deactivatedByAccountId String?    @db.Uuid
+  deactivationReason String?        @db.VarChar(500)
   positions   PositionDefaultRole[]
   permissions RolePermission[]
   assignments AssignmentRole[]
+  conflictsAsFirst RoleConflictPolicy[] @relation("ConflictFirstRole")
+  conflictsAsSecond RoleConflictPolicy[] @relation("ConflictSecondRole")
 }
 
 model Permission {
@@ -104,12 +112,36 @@ model AssignmentRole {
   revokedByAccountId   String?               @db.Uuid
   revokedAt            DateTime?
   revocationReason     String?               @db.VarChar(500)
+  suspendedAt          DateTime?
+  suspendedByAccountId String?               @db.Uuid
+  suspensionReason     String?               @db.VarChar(500)
+  restoredAt           DateTime?
+  restoredByAccountId  String?               @db.Uuid
   officialAssignment   OfficialAssignment    @relation(fields: [officialAssignmentId], references: [id], onDelete: Restrict)
   role                 Role                  @relation(fields: [roleId], references: [id], onDelete: Restrict)
   scopes               AssignmentRoleScope[]
 
   @@index([officialAssignmentId, status, startsAt, endsAt])
   @@index([roleId, status])
+}
+
+model RoleConflictPolicy {
+  id                 String           @id @default(uuid()) @db.Uuid
+  firstRoleId        String           @db.Uuid
+  secondRoleId       String           @db.Uuid
+  mode               RoleConflictMode
+  description        String           @db.VarChar(500)
+  active             Boolean          @default(true)
+  createdByAccountId String           @db.Uuid
+  createdAt          DateTime         @default(now())
+  deactivatedByAccountId String?      @db.Uuid
+  deactivatedAt      DateTime?
+  deactivationReason String?          @db.VarChar(500)
+  firstRole          Role             @relation("ConflictFirstRole", fields: [firstRoleId], references: [id], onDelete: Restrict)
+  secondRole         Role             @relation("ConflictSecondRole", fields: [secondRoleId], references: [id], onDelete: Restrict)
+
+  @@unique([firstRoleId, secondRoleId, mode])
+  @@index([active, mode])
 }
 
 model AssignmentRoleScope {

@@ -157,6 +157,9 @@ export class PeopleService {
       if (!(["SUBMITTED", "UNDER_REVIEW"] as const).includes(request.status as "SUBMITTED" | "UNDER_REVIEW")) {
         throw new ConflictError("Only submitted or under-review registrations can be approved.");
       }
+      if (request.submittedByAccountId === actorAccountId) {
+        throw new ConflictError("The registration submitter cannot approve the same request.", "SEPARATION_OF_DUTIES");
+      }
       if (!request.applicantPerson.legalFirstName || !request.applicantPerson.legalLastName || !request.applicantPerson.birthDate) {
         throw new ConflictError("Verified residency requires a legal first name, legal last name, and birth date.");
       }
@@ -268,11 +271,14 @@ export class PeopleService {
   async rejectRegistration(requestId: string, input: { reasonCode: string; notes?: string | undefined }, actorAccountId: string) {
     const request = await this.repository.prisma.residentRegistrationRequest.findUnique({
       where: { id: requestId },
-      select: { id: true, applicantPersonId: true, status: true, submissionChannel: true },
+      select: { id: true, applicantPersonId: true, status: true, submissionChannel: true, submittedByAccountId: true },
     });
     if (!request) throw new NotFoundError("Resident registration request");
     if (!(["SUBMITTED", "UNDER_REVIEW"] as const).includes(request.status as "SUBMITTED" | "UNDER_REVIEW")) {
       throw new ConflictError("Only submitted or under-review registrations can be rejected.");
+    }
+    if (request.submittedByAccountId === actorAccountId) {
+      throw new ConflictError("The registration submitter cannot reject the same request.", "SEPARATION_OF_DUTIES");
     }
     const updated = await this.repository.prisma.residentRegistrationRequest.update({
       where: { id: requestId },

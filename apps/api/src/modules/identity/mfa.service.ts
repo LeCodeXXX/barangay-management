@@ -90,7 +90,15 @@ export class MfaService implements MfaChallengeVerifier {
           recoveryCodeHashes: recoveryCodes.map((item) => sha256(normalizeRecoveryCode(item))),
         },
       });
-      await transaction.account.update({ where: { id: accountId }, data: { mfaStatus: "ENROLLED" } });
+      await transaction.account.update({
+        where: { id: accountId },
+        data: {
+          mfaStatus: "ENROLLED",
+          recoveryRequiredAt: null,
+          recoveryRequiredByAccountId: null,
+          recoveryReason: null,
+        },
+      });
       await transaction.authSession.updateMany({
         where: { accountId, id: { not: sessionId }, revokedAt: null },
         data: { revokedAt: now, revocationReason: "MFA_ENROLLED" },

@@ -13,6 +13,7 @@ const config = {
   ACCESS_TOKEN_TTL: "15m",
   REFRESH_TOKEN_TTL_DAYS: 30,
   MFA_ENCRYPTION_KEY: "test-mfa-encryption-key-that-is-long-enough",
+  PEOPLE_DATA_ENCRYPTION_KEY: "test-people-encryption-key-that-is-long-enough",
   MFA_SESSION_TTL_HOURS: 12,
   ACCESS_LIFECYCLE_SWEEP_SECONDS: 0,
   COOKIE_SECURE: false,

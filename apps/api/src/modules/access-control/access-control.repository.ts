@@ -114,6 +114,7 @@ export class AccessControlRepository {
         },
         position: {
           select: {
+            active: true,
             defaultRoles: { select: { roleId: true, role: { select: { code: true } } } },
           },
         },
@@ -122,7 +123,9 @@ export class AccessControlRepository {
           select: {
             id: true,
             roleId: true,
-            role: { select: { code: true, requiresMfa: true } },
+            startsAt: true,
+            endsAt: true,
+            role: { select: { code: true, requiresMfa: true, active: true } },
             scopes: { select: { id: true, scopeType: true, scopeValue: true } },
           },
         },

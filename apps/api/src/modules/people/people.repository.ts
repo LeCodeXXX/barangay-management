@@ -73,7 +73,7 @@ export class PeopleRepository {
         citizenship: true,
         contacts: {
           where: { validTo: null },
-          select: { id: true, type: true, value: true, isPrimary: true, verifiedAt: true },
+          select: { id: true, type: true, maskedValue: true, isPrimary: true, verifiedAt: true },
         },
         addresses: {
           where: { validTo: null },

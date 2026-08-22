@@ -1,4 +1,4 @@
-import type { AccessControlChangeType, PermissionEffect, Prisma } from "@prisma/client";
+import type { AccessControlChangeType, PermissionEffect, Prisma, ScopeType } from "@prisma/client";
 import { ConflictError } from "../../shared/errors/application-error.js";
 
 export async function createPendingChange(
@@ -79,6 +79,23 @@ export function validateContainedDates(
     throw new ConflictError("The requested authority dates must remain within the assignment dates.");
   }
   if (endAt && endAt <= startAt) throw new ConflictError("The authority end must be after its start.");
+}
+
+export function validateRoleScopes(
+  scopes: Array<{ scopeType: ScopeType; scopeValue: string; startsAt?: Date | null | undefined; endsAt?: Date | null | undefined }>,
+  roleStart: Date,
+  roleEnd: Date | null | undefined,
+): void {
+  const uniqueScopes = new Set(scopes.map((scope) => `${scope.scopeType}:${scope.scopeValue}`));
+  if (uniqueScopes.size !== scopes.length) throw new ConflictError("Each scope type and value can appear only once.");
+  for (const scope of scopes) {
+    validateContainedDates(
+      scope.startsAt ?? roleStart,
+      scope.endsAt ?? roleEnd ?? undefined,
+      roleStart,
+      roleEnd ?? null,
+    );
+  }
 }
 
 export function uniquePermissionItems(items: Array<{ permissionId: string; effect: PermissionEffect }>) {

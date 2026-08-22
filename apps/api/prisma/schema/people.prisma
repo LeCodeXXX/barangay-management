@@ -25,6 +25,7 @@ model Person {
   residentProfile      ResidentProfile?
   householdMemberships HouseholdMember[]
   classifications      PersonClassification[]
+  updateRequests       ResidentUpdateRequest[]
   accountLinks         AccountPersonLink[]
   registrationRequests ResidentRegistrationRequest[]
   officialAssignments  OfficialAssignment[]
@@ -56,21 +57,29 @@ model PersonMerge {
 }
 
 model PersonContact {
-  id                  String      @id @default(uuid()) @db.Uuid
-  personId            String      @db.Uuid
-  type                ContactType
-  value               String      @db.VarChar(320)
-  normalizedValueHash String      @db.VarChar(64)
-  isPrimary           Boolean     @default(false)
-  verifiedAt          DateTime?
-  validFrom           DateTime    @default(now())
-  validTo             DateTime?
-  source              DataSource
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
-  person              Person      @relation(fields: [personId], references: [id], onDelete: Restrict)
+  id                   String      @id @default(uuid()) @db.Uuid
+  personId             String      @db.Uuid
+  type                 ContactType
+  value                String?     @db.VarChar(320)
+  valueCiphertext      String?     @db.VarChar(1000)
+  maskedValue          String?     @db.VarChar(320)
+  normalizedValueHash  String      @db.VarChar(64)
+  isPrimary            Boolean     @default(false)
+  verifiedAt           DateTime?
+  verifiedByAccountId  String?     @db.Uuid
+  verificationMethod   String?     @db.VarChar(80)
+  invalidatedAt        DateTime?
+  invalidatedByAccountId String?   @db.Uuid
+  invalidationReason   String?     @db.VarChar(500)
+  validFrom            DateTime    @default(now())
+  validTo              DateTime?
+  source               DataSource
+  createdByAccountId   String?     @db.Uuid
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+  person               Person      @relation(fields: [personId], references: [id], onDelete: Restrict)
 
-  @@index([personId, validTo])
+  @@index([personId, type, validTo])
   @@index([normalizedValueHash])
 }
 
@@ -92,6 +101,7 @@ model Address {
   personAddresses          PersonAddress[]
   residencyPeriods         ResidencyPeriod[]
   households               Household[]
+  householdHistory         HouseholdAddressHistory[]
   registrationRequests     ResidentRegistrationRequest[]
 }
 
@@ -188,8 +198,12 @@ model Household {
   createdByAccountId String            @db.Uuid
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
+  statusReason       String?           @db.VarChar(500)
+  statusChangedAt    DateTime?
+  statusChangedByAccountId String?     @db.Uuid
   address            Address           @relation(fields: [addressId], references: [id], onDelete: Restrict)
   members            HouseholdMember[]
+  addressHistory     HouseholdAddressHistory[]
 
   @@index([status])
 }
@@ -202,12 +216,30 @@ model HouseholdMember {
   joinedAt           DateTime              @db.Date
   leftAt             DateTime?             @db.Date
   createdByAccountId String                @db.Uuid
+  relationshipChangedAt DateTime?
+  relationshipChangedByAccountId String?  @db.Uuid
+  relationshipChangeReason String?         @db.VarChar(500)
   createdAt          DateTime              @default(now())
   household          Household             @relation(fields: [householdId], references: [id], onDelete: Restrict)
   person             Person                @relation(fields: [personId], references: [id], onDelete: Restrict)
 
   @@index([householdId, leftAt])
   @@index([personId, leftAt])
+}
+
+model HouseholdAddressHistory {
+  id                 String    @id @default(uuid()) @db.Uuid
+  householdId        String    @db.Uuid
+  addressId          String    @db.Uuid
+  validFrom          DateTime  @db.Date
+  validTo            DateTime  @db.Date
+  relocationReason   String    @db.VarChar(500)
+  changedByAccountId String    @db.Uuid
+  createdAt          DateTime  @default(now())
+  household          Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  address            Address   @relation(fields: [addressId], references: [id], onDelete: Restrict)
+
+  @@index([householdId, validTo])
 }
 
 model ClassificationDefinition {
@@ -218,6 +250,9 @@ model ClassificationDefinition {
   sensitivity      RiskLevel
   requiresEvidence Boolean                @default(false)
   active           Boolean                @default(true)
+  createdByAccountId String?               @db.Uuid
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
   assignments      PersonClassification[]
 }
 
@@ -229,18 +264,27 @@ model PersonClassification {
   validFrom              DateTime                 @db.Date
   validUntil             DateTime?                @db.Date
   verifiedByAccountId    String?                  @db.Uuid
+  verifiedAt             DateTime?
   verificationEvidenceId String?                  @db.Uuid
+  createdByAccountId     String?                  @db.Uuid
+  revokedByAccountId     String?                  @db.Uuid
+  revokedAt              DateTime?
+  revocationReason       String?                  @db.VarChar(500)
   createdAt              DateTime                 @default(now())
   person                 Person                   @relation(fields: [personId], references: [id], onDelete: Restrict)
   classification         ClassificationDefinition @relation(fields: [classificationId], references: [id], onDelete: Restrict)
+  evidence               VerificationEvidence[]
 
-  @@index([personId, status])
+  @@index([personId, classificationId, status])
+  @@index([status, validUntil])
 }
 
 model VerificationEvidence {
   id                     String                       @id @default(uuid()) @db.Uuid
   identityVerificationId String?                      @db.Uuid
   registrationRequestId  String?                      @db.Uuid
+  residentUpdateRequestId String?                     @db.Uuid
+  personClassificationId String?                      @db.Uuid
   evidenceType           String                       @db.VarChar(80)
   issuingAuthority       String?                      @db.VarChar(120)
   maskedDocumentNumber   String?                      @db.VarChar(80)
@@ -252,12 +296,48 @@ model VerificationEvidence {
   issuedAt               DateTime?                    @db.Date
   expiresAt              DateTime?                    @db.Date
   uploadedByAccountId    String                       @db.Uuid
+  status                 EvidenceStatus               @default(ACTIVE)
+  replacedByEvidenceId   String?                      @unique @db.Uuid
+  statusChangedByAccountId String?                    @db.Uuid
+  statusChangedAt        DateTime?
+  statusReason           String?                      @db.VarChar(500)
   createdAt              DateTime                     @default(now())
   identityVerification   IdentityVerification?        @relation(fields: [identityVerificationId], references: [id], onDelete: Restrict)
   registrationRequest    ResidentRegistrationRequest? @relation(fields: [registrationRequestId], references: [id], onDelete: Restrict)
+  residentUpdateRequest  ResidentUpdateRequest?       @relation(fields: [residentUpdateRequestId], references: [id], onDelete: Restrict)
+  personClassification   PersonClassification?        @relation(fields: [personClassificationId], references: [id], onDelete: Restrict)
+  replacedBy             VerificationEvidence?        @relation("EvidenceReplacement", fields: [replacedByEvidenceId], references: [id], onDelete: Restrict)
+  replaces               VerificationEvidence?        @relation("EvidenceReplacement")
 
   @@index([identityVerificationId])
   @@index([registrationRequestId])
+  @@index([residentUpdateRequestId])
+  @@index([personClassificationId, status])
+  @@index([status, expiresAt])
+}
+
+model ResidentUpdateRequest {
+  id                    String        @id @default(uuid()) @db.Uuid
+  personId              String        @db.Uuid
+  requestedChanges      Json
+  expectedState         Json
+  reason                String        @db.VarChar(1000)
+  submissionChannel     IntakeChannel
+  status                RequestStatus @default(SUBMITTED)
+  submittedByAccountId  String        @db.Uuid
+  receivedByAccountId   String?       @db.Uuid
+  submittedAt           DateTime      @default(now())
+  reviewedByAccountId   String?       @db.Uuid
+  reviewedAt            DateTime?
+  decisionReasonCode    String?       @db.VarChar(80)
+  reviewNotes           String?       @db.VarChar(1000)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  person                Person        @relation(fields: [personId], references: [id], onDelete: Restrict)
+  evidence              VerificationEvidence[]
+
+  @@index([status, submittedAt])
+  @@index([personId, status])
 }
 
 model ResidentRegistrationRequest {

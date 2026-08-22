@@ -13,6 +13,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "permissions:sync": "npm run build && node dist/src/scripts/sync-permissions.js",
+    "classifications:sync": "npm run build && node dist/src/scripts/sync-classifications.js",
+    "contacts:encrypt-legacy": "npm run build && node dist/src/scripts/encrypt-legacy-contacts.js",
     "bootstrap:admin": "npm run build && node dist/src/scripts/bootstrap-admin.js"
   },
   "keywords": [],

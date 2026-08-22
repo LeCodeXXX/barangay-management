@@ -22,6 +22,7 @@ export class PersonMergeService {
       blockers: source.activeOfficialAssignments > 0
         ? ["The source person has a current official assignment that must be ended or revoked first."]
         : [],
+      downstreamImpact: unavailableDownstreamImpact,
       mergeBehavior: "Historical records retain the source person ID. New workflows must use the canonical target person ID.",
     };
   }
@@ -157,6 +158,21 @@ export class PersonMergeService {
     } : null);
   }
 }
+
+const unavailableDownstreamImpact = [
+  "documents",
+  "financial-assistance",
+  "complaints",
+  "blotter",
+  "programs",
+  "elections",
+  "emergencies",
+].map((module) => ({
+  module,
+  available: false,
+  affectedRecordCount: null,
+  note: "Impact counting will activate when this downstream module is implemented.",
+}));
 
 function ensureDifferentPeople(sourcePersonId: string, targetPersonId: string): void {
   if (sourcePersonId === targetPersonId) throw new ConflictError("A person cannot be merged into the same record.");
