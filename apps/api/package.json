@@ -12,7 +12,8 @@
     "prisma:validate": "prisma validate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
-    "bootstrap:admin": "tsx src/scripts/bootstrap-admin.ts"
+    "permissions:sync": "npm run build && node dist/src/scripts/sync-permissions.js",
+    "bootstrap:admin": "npm run build && node dist/src/scripts/bootstrap-admin.js"
   },
   "keywords": [],
   "author": "",

@@ -4,6 +4,7 @@ import { requireAuthentication } from "../../shared/middleware/authentication.js
 import { requirePermission } from "../../shared/middleware/authorization.js";
 import type { IdentityService } from "../identity/identity.service.js";
 import { AccessControlService } from "./access-control.service.js";
+import type { AccessChangeService } from "./access-change.service.js";
 import type { AuthorizationService } from "./authorization.service.js";
 import { PERMISSIONS } from "./permissions.js";
 
@@ -12,6 +13,7 @@ const roleParams = z.object({ roleId: z.uuid() });
 const assignmentParams = z.object({ assignmentId: z.uuid() });
 const assignmentRoleParams = z.object({ assignmentRoleId: z.uuid() });
 const overrideParams = z.object({ overrideId: z.uuid() });
+const changeRequestParams = z.object({ changeRequestId: z.uuid() });
 
 const definitionSchema = z.object({
   code: z.string().regex(/^[A-Z][A-Z0-9_]{2,79}$/),
@@ -23,6 +25,7 @@ const roleSchema = definitionSchema.extend({ requiresMfa: z.boolean().default(fa
 const roleIdsSchema = z.object({ roleIds: z.array(z.uuid()).max(50) });
 const rolePermissionsSchema = z.object({
   permissions: z.array(z.object({ permissionId: z.uuid(), effect: z.enum(["ALLOW", "DENY"]) })).max(200),
+  reason: z.string().min(5).max(1000),
 });
 
 const scopeSchema = z.object({
@@ -42,6 +45,7 @@ const assignmentRoleSchema = z.object({
 }).refine((value) => !value.endsAt || value.endsAt > value.startsAt, {
   message: "Role grant end must be after its start.",
 });
+const assignmentRoleChangeSchema = assignmentRoleSchema.and(z.object({ reason: z.string().min(5).max(1000) }));
 
 const assignmentSchema = z.object({
   personId: z.uuid(),
@@ -73,10 +77,14 @@ const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
+const changeRequestQuerySchema = paginationSchema.extend({
+  status: z.enum(["PENDING", "APPROVED", "REJECTED", "CANCELLED"]).optional(),
+});
 
 export async function registerAccessControlRoutes(
   app: FastifyInstance,
   service: AccessControlService,
+  changeService: AccessChangeService,
   identityService: IdentityService,
   authorizationService: AuthorizationService,
 ): Promise<void> {
@@ -124,9 +132,9 @@ export async function registerAccessControlRoutes(
     preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_MANAGE_ROLES),
   }, async (request, reply) => {
     const { roleId } = roleParams.parse(request.params);
-    const { permissions } = rolePermissionsSchema.parse(request.body);
-    await service.replaceRolePermissions(roleId, permissions, request.auth!.accountId);
-    return reply.status(204).send();
+    const { permissions, reason } = rolePermissionsSchema.parse(request.body);
+    const changeRequest = await changeService.requestRolePermissions(roleId, permissions, reason, request.auth!.accountId);
+    return reply.status(202).send(changeRequest);
   });
 
   app.post("/access-control/official-assignments", {
@@ -159,6 +167,22 @@ export async function registerAccessControlRoutes(
     return service.changeAssignmentStatus(assignmentId, "SUSPENDED", reason, request.auth!.accountId);
   });
 
+  app.post("/access-control/official-assignments/:assignmentId/resume", {
+    preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_RESUME_ASSIGNMENT),
+  }, async (request) => {
+    const { assignmentId } = assignmentParams.parse(request.params);
+    const { reason } = reasonSchema.parse(request.body);
+    return service.resumeAssignment(assignmentId, reason, request.auth!.accountId);
+  });
+
+  app.post("/access-control/official-assignments/:assignmentId/end", {
+    preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_END_ASSIGNMENT),
+  }, async (request) => {
+    const { assignmentId } = assignmentParams.parse(request.params);
+    const { reason } = reasonSchema.parse(request.body);
+    return service.endAssignment(assignmentId, reason, request.auth!.accountId);
+  });
+
   app.post("/access-control/official-assignments/:assignmentId/revoke", {
     preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_REVOKE_ASSIGNMENT),
   }, async (request) => {
@@ -178,17 +202,18 @@ export async function registerAccessControlRoutes(
     preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_MANAGE_ASSIGNMENT_ROLES),
   }, async (request, reply) => {
     const { assignmentId } = assignmentParams.parse(request.params);
-    const body = assignmentRoleSchema.parse(request.body);
-    const role = await service.addAssignmentRole(assignmentId, body, request.auth!.accountId);
-    return reply.status(201).send(role);
+    const { reason, ...body } = assignmentRoleChangeSchema.parse(request.body);
+    const changeRequest = await changeService.requestAssignmentRole(assignmentId, body, reason, request.auth!.accountId);
+    return reply.status(202).send(changeRequest);
   });
 
   app.post("/access-control/assignment-roles/:assignmentRoleId/revoke", {
     preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_MANAGE_ASSIGNMENT_ROLES),
-  }, async (request) => {
+  }, async (request, reply) => {
     const { assignmentRoleId } = assignmentRoleParams.parse(request.params);
     const { reason } = reasonSchema.parse(request.body);
-    return service.revokeAssignmentRole(assignmentRoleId, reason, request.auth!.accountId);
+    const changeRequest = await changeService.requestAssignmentRoleRevocation(assignmentRoleId, reason, request.auth!.accountId);
+    return reply.status(202).send(changeRequest);
   });
 
   app.post("/access-control/official-assignments/:assignmentId/permission-overrides", {
@@ -196,15 +221,38 @@ export async function registerAccessControlRoutes(
   }, async (request, reply) => {
     const { assignmentId } = assignmentParams.parse(request.params);
     const body = overrideSchema.parse(request.body);
-    const override = await service.addOverride(assignmentId, body, request.auth!.accountId);
-    return reply.status(201).send(override);
+    const changeRequest = await changeService.requestOverride(assignmentId, body, request.auth!.accountId);
+    return reply.status(202).send(changeRequest);
   });
 
   app.post("/access-control/permission-overrides/:overrideId/revoke", {
     preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_MANAGE_OVERRIDES),
-  }, async (request) => {
+  }, async (request, reply) => {
     const { overrideId } = overrideParams.parse(request.params);
     const { reason } = reasonSchema.parse(request.body);
-    return service.revokeOverride(overrideId, reason, request.auth!.accountId);
+    const changeRequest = await changeService.requestOverrideRevocation(overrideId, reason, request.auth!.accountId);
+    return reply.status(202).send(changeRequest);
+  });
+
+  app.get("/access-control/change-requests", {
+    preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_APPROVE_CHANGES),
+  }, async (request) => {
+    const query = changeRequestQuerySchema.parse(request.query);
+    return changeService.list(query.status, query.page, query.pageSize);
+  });
+
+  app.post("/access-control/change-requests/:changeRequestId/approve", {
+    preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_APPROVE_CHANGES),
+  }, async (request) => {
+    const { changeRequestId } = changeRequestParams.parse(request.params);
+    return changeService.approve(changeRequestId, request.auth!.accountId);
+  });
+
+  app.post("/access-control/change-requests/:changeRequestId/reject", {
+    preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_APPROVE_CHANGES),
+  }, async (request) => {
+    const { changeRequestId } = changeRequestParams.parse(request.params);
+    const { reason } = reasonSchema.parse(request.body);
+    return changeService.reject(changeRequestId, reason, request.auth!.accountId);
   });
 }

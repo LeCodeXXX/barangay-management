@@ -6,6 +6,7 @@ import type { AuthContext } from "../../shared/types/auth.js";
 import { createOpaqueToken } from "../../shared/utils/identifiers.js";
 import { normalizeLoginIdentifier, sha256 } from "../../shared/utils/normalization.js";
 import { IdentityRepository } from "./identity.repository.js";
+import type { MfaChallengeVerifier } from "./mfa.service.js";
 
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MINUTES = 15;
@@ -22,15 +23,17 @@ export interface AuthenticatedSession {
   securityVersion: number;
   refreshToken: string;
   mustChangePassword: boolean;
+  mfaVerifiedAt: Date | null;
 }
 
 export class IdentityService {
   constructor(
     private readonly repository: IdentityRepository,
     private readonly config: AppConfig,
+    private readonly mfaVerifier: MfaChallengeVerifier,
   ) {}
 
-  async login(identifier: string, password: string, metadata: SessionMetadata): Promise<AuthenticatedSession> {
+  async login(identifier: string, password: string, mfaCode: string | undefined, metadata: SessionMetadata): Promise<AuthenticatedSession> {
     const account = await this.repository.findAccountByIdentifier(normalizeLoginIdentifier(identifier));
     if (!account) {
       throw new AuthenticationError("Invalid credentials.");
@@ -52,9 +55,17 @@ export class IdentityService {
       throw new AuthenticationError("Invalid credentials.");
     }
 
-    const personId = account.personLinks[0]?.personId;
+    const personId = canonicalPersonId(account.personLinks[0]);
     if (!personId) {
       throw new AuthenticationError("This account is not linked to a verified person.");
+    }
+
+    let mfaVerifiedAt: Date | null = null;
+    if (mfaCode) {
+      if (account.mfaStatus !== "ENROLLED" || !(await this.mfaVerifier.verifyAccountCode(account.id, mfaCode))) {
+        throw new AuthenticationError("The MFA code is invalid.");
+      }
+      mfaVerifiedAt = new Date();
     }
 
     await this.repository.recordSuccessfulLogin(account.id);
@@ -64,6 +75,7 @@ export class IdentityService {
       tokenHash: sha256(refreshToken),
       tokenFamilyId: randomUUID(),
       expiresAt: this.refreshExpiry(),
+      ...(mfaVerifiedAt ? { mfaVerifiedAt } : {}),
       ...metadata,
     });
 
@@ -74,6 +86,7 @@ export class IdentityService {
       securityVersion: account.securityVersion,
       refreshToken,
       mustChangePassword: account.mustChangePassword,
+      mfaVerifiedAt,
     };
   }
 
@@ -89,7 +102,7 @@ export class IdentityService {
     if (previous.account.status !== "ACTIVE") {
       throw new AuthenticationError("This account is not active.");
     }
-    const personId = previous.account.personLinks[0]?.personId;
+    const personId = canonicalPersonId(previous.account.personLinks[0]);
     if (!personId) {
       throw new AuthenticationError("This account is not linked to a verified person.");
     }
@@ -101,6 +114,7 @@ export class IdentityService {
       tokenHash: sha256(nextRefreshToken),
       tokenFamilyId: previous.tokenFamilyId,
       expiresAt: this.refreshExpiry(),
+      ...(previous.mfaVerifiedAt ? { mfaVerifiedAt: previous.mfaVerifiedAt } : {}),
       ...metadata,
     });
     return {
@@ -110,19 +124,29 @@ export class IdentityService {
       securityVersion: previous.account.securityVersion,
       refreshToken: nextRefreshToken,
       mustChangePassword: false,
+      mfaVerifiedAt: previous.mfaVerifiedAt,
     };
   }
 
   async authenticate(accountId: string, sessionId: string, securityVersion: number): Promise<AuthContext> {
     const session = await this.repository.findAuthenticatedSession(sessionId, accountId);
-    const personId = session?.account.personLinks[0]?.personId;
+    const personId = canonicalPersonId(session?.account.personLinks[0]);
     if (!session || session.account.status !== "ACTIVE" || !personId) {
       throw new AuthenticationError("The access session is no longer valid.");
     }
     if (session.account.securityVersion !== securityVersion) {
       throw new AuthenticationError("The access token is no longer valid.");
     }
-    return { accountId, personId, sessionId, securityVersion };
+    const mfaFreshAfter = new Date(Date.now() - this.config.MFA_SESSION_TTL_HOURS * 3_600_000);
+    return {
+      accountId,
+      personId,
+      sessionId,
+      securityVersion,
+      mustChangePassword: session.account.mustChangePassword,
+      mfaVerified: session.account.mfaStatus === "ENROLLED"
+        && Boolean(session.mfaVerifiedAt && session.mfaVerifiedAt > mfaFreshAfter),
+    };
   }
 
   async logout(refreshToken: string | undefined): Promise<void> {
@@ -146,4 +170,8 @@ export class IdentityService {
   private refreshExpiry(): Date {
     return new Date(Date.now() + this.config.REFRESH_TOKEN_TTL_DAYS * 86_400_000);
   }
+}
+
+function canonicalPersonId(link: { personId: string; person: { mergedIntoPersonId: string | null } } | undefined): string | undefined {
+  return link?.person.mergedIntoPersonId ?? link?.personId;
 }

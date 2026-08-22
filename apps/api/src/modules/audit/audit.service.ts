@@ -1,4 +1,5 @@
-import type { IntakeChannel, Prisma, PrismaClient } from "@prisma/client";
+import type { IntakeChannel, Prisma, PrismaClient, ScopeType } from "@prisma/client";
+import { getRequestContext } from "../../shared/request-context.js";
 
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 
@@ -6,8 +7,13 @@ export interface AuditEventInput {
   actorAccountId?: string | null;
   actorPersonId?: string | null;
   officialAssignmentId?: string | null;
+  officialAssignmentIds?: string[];
   actingRoleCodes?: string[];
   actingPositionCode?: string | null;
+  actingPositionCodes?: string[];
+  authorizationPermissionCode?: string | null;
+  authorizationScopeType?: ScopeType | null;
+  authorizationScopeValue?: string | null;
   subjectPersonId?: string | null;
   action: string;
   targetType: string;
@@ -26,13 +32,23 @@ export class AuditService {
   constructor(private readonly defaultDatabase: PrismaClient) {}
 
   async record(input: AuditEventInput, database: DatabaseClient = this.defaultDatabase): Promise<void> {
+    const requestContext = getRequestContext();
+    const authorization = requestContext?.authorization;
+    const assignmentIds = input.officialAssignmentIds ?? authorization?.assignmentIds ?? [];
+    const roleCodes = input.actingRoleCodes ?? authorization?.roleCodes ?? [];
+    const positionCodes = input.actingPositionCodes ?? authorization?.positionCodes ?? [];
     await database.auditEvent.create({
       data: {
-        ...(input.actorAccountId !== undefined ? { actorAccountId: input.actorAccountId } : {}),
-        ...(input.actorPersonId !== undefined ? { actorPersonId: input.actorPersonId } : {}),
-        ...(input.officialAssignmentId !== undefined ? { officialAssignmentId: input.officialAssignmentId } : {}),
-        actingRoleCodes: input.actingRoleCodes ?? [],
-        ...(input.actingPositionCode !== undefined ? { actingPositionCode: input.actingPositionCode } : {}),
+        actorAccountId: input.actorAccountId ?? requestContext?.actorAccountId ?? null,
+        actorPersonId: input.actorPersonId ?? requestContext?.actorPersonId ?? null,
+        officialAssignmentId: input.officialAssignmentId ?? assignmentIds[0] ?? null,
+        officialAssignmentIds: assignmentIds,
+        actingRoleCodes: roleCodes,
+        actingPositionCode: input.actingPositionCode ?? positionCodes[0] ?? null,
+        actingPositionCodes: positionCodes,
+        authorizationPermissionCode: input.authorizationPermissionCode ?? authorization?.permissionCode ?? null,
+        authorizationScopeType: input.authorizationScopeType ?? authorization?.scopeType ?? null,
+        authorizationScopeValue: input.authorizationScopeValue ?? authorization?.scopeValue ?? null,
         ...(input.subjectPersonId !== undefined ? { subjectPersonId: input.subjectPersonId } : {}),
         action: input.action,
         targetType: input.targetType,
@@ -43,8 +59,8 @@ export class AuditService {
         ...(input.oldValue !== undefined ? { oldValue: input.oldValue } : {}),
         ...(input.newValue !== undefined ? { newValue: input.newValue } : {}),
         ...(input.reason !== undefined ? { reason: input.reason } : {}),
-        ...(input.ipAddress !== undefined ? { ipAddress: input.ipAddress } : {}),
-        ...(input.userAgent !== undefined ? { userAgent: input.userAgent } : {}),
+        ipAddress: input.ipAddress ?? requestContext?.ipAddress ?? null,
+        userAgent: input.userAgent ?? requestContext?.userAgent ?? null,
       },
     });
   }

@@ -18,8 +18,19 @@ model Account {
   identityChecks       IdentityVerification[]
   registrationRequests ResidentRegistrationRequest[]
   officialAssignments  OfficialAssignment[]
+  mfaCredential        MfaCredential?
 
   @@index([status])
+}
+
+model MfaCredential {
+  accountId          String    @id @db.Uuid
+  secretCiphertext   String    @db.VarChar(500)
+  recoveryCodeHashes String[]  @default([])
+  confirmedAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  account            Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }
 
 model AccountIdentifier {
@@ -62,6 +73,7 @@ model AuthSession {
   rotatedAt        DateTime?
   revokedAt        DateTime?
   revocationReason String?   @db.VarChar(200)
+  mfaVerifiedAt    DateTime?
   ipAddress        String?   @db.VarChar(64)
   userAgent        String?   @db.VarChar(500)
   createdAt        DateTime  @default(now())

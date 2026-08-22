@@ -25,11 +25,12 @@ export class AuthorizationRepository {
               select: {
                 code: true,
                 active: true,
+                requiresMfa: true,
                 permissions: {
                   where: { permission: { active: true } },
                   select: {
                     effect: true,
-                    permission: { select: { code: true } },
+                    permission: { select: { code: true, riskLevel: true } },
                   },
                 },
               },
@@ -50,7 +51,7 @@ export class AuthorizationRepository {
             effect: true,
             scopeType: true,
             scopeValue: true,
-            permission: { select: { code: true } },
+            permission: { select: { code: true, riskLevel: true } },
           },
         },
       },

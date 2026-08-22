@@ -28,9 +28,31 @@ model Person {
   accountLinks         AccountPersonLink[]
   registrationRequests ResidentRegistrationRequest[]
   officialAssignments  OfficialAssignment[]
+  mergedInto           Person?                       @relation("MergedPeople", fields: [mergedIntoPersonId], references: [id], onDelete: Restrict)
+  mergedPeople         Person[]                      @relation("MergedPeople")
+  mergesAsSource       PersonMerge[]                 @relation("MergeSource")
+  mergesAsTarget       PersonMerge[]                 @relation("MergeTarget")
 
   @@index([normalizedName, birthDate])
   @@index([status])
+}
+
+model PersonMerge {
+  id                  String    @id @default(uuid()) @db.Uuid
+  sourcePersonId      String    @db.Uuid
+  targetPersonId      String    @db.Uuid
+  reason              String    @db.VarChar(1000)
+  sourceSnapshot      Json
+  mergedByAccountId   String    @db.Uuid
+  mergedAt            DateTime  @default(now())
+  revertedByAccountId String?   @db.Uuid
+  revertedAt          DateTime?
+  revertReason        String?   @db.VarChar(1000)
+  sourcePerson        Person    @relation("MergeSource", fields: [sourcePersonId], references: [id], onDelete: Restrict)
+  targetPerson        Person    @relation("MergeTarget", fields: [targetPersonId], references: [id], onDelete: Restrict)
+
+  @@index([sourcePersonId, revertedAt])
+  @@index([targetPersonId, revertedAt])
 }
 
 model PersonContact {

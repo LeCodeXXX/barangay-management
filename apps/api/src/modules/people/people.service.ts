@@ -5,6 +5,7 @@ import { createReferenceNumber } from "../../shared/utils/identifiers.js";
 import { normalizeName } from "../../shared/utils/normalization.js";
 import { PeopleRepository } from "./people.repository.js";
 import type { AddressInput, CreatePersonInput, CreateRegistrationInput, UpdatePersonInput } from "./people.schemas.js";
+import { addressCreateData } from "./people.mappers.js";
 
 export class PeopleService {
   constructor(
@@ -97,7 +98,7 @@ export class PeopleService {
         const household = await transaction.household.findFirst({ where: { id: input.proposedHouseholdId, status: "ACTIVE" }, select: { id: true } });
         if (!household) throw new NotFoundError("Active household");
       }
-      const address = await transaction.address.create({ data: addressData(input.proposedAddress), select: { id: true } });
+      const address = await transaction.address.create({ data: addressCreateData(input.proposedAddress), select: { id: true } });
       const registration = await transaction.residentRegistrationRequest.create({
         data: {
           applicantPersonId: input.applicantPersonId,
@@ -369,7 +370,7 @@ export class PeopleService {
       data: {
         householdNumber: createReferenceNumber("HH"),
         createdByAccountId: actorAccountId,
-        address: { create: addressData(address) },
+        address: { create: addressCreateData(address) },
       },
       select: { id: true, householdNumber: true, status: true },
     });
@@ -403,7 +404,7 @@ export class PeopleService {
   async addHouseholdMember(householdId: string, input: { personId: string; relationshipToHead: HouseholdRelationship; joinedAt: Date }, actorAccountId: string) {
     const [household, person, activeMembership] = await Promise.all([
       this.repository.prisma.household.findFirst({ where: { id: householdId, status: "ACTIVE" }, select: { id: true } }),
-      this.repository.prisma.person.findUnique({ where: { id: input.personId }, select: { id: true } }),
+      this.repository.prisma.person.findFirst({ where: { id: input.personId, status: "ACTIVE" }, select: { id: true } }),
       this.repository.prisma.householdMember.findFirst({ where: { personId: input.personId, leftAt: null }, select: { id: true } }),
     ]);
     if (!household) throw new NotFoundError("Active household");
@@ -452,22 +453,6 @@ function personData(input: Partial<CreatePersonInput>): Prisma.PersonUncheckedCr
     ...(input.placeOfBirth ? { placeOfBirth: input.placeOfBirth } : {}),
     ...(input.civilStatus ? { civilStatus: input.civilStatus } : {}),
     ...(input.citizenship ? { citizenship: input.citizenship } : {}),
-  };
-}
-
-function addressData(input: AddressInput): Prisma.AddressCreateInput {
-  return {
-    ...(input.unitOrHouseNumber ? { unitOrHouseNumber: input.unitOrHouseNumber } : {}),
-    ...(input.buildingName ? { buildingName: input.buildingName } : {}),
-    ...(input.street ? { street: input.street } : {}),
-    ...(input.sitio ? { sitio: input.sitio } : {}),
-    ...(input.purok ? { purok: input.purok } : {}),
-    ...(input.barangayPsgcCode ? { barangayPsgcCode: input.barangayPsgcCode } : {}),
-    ...(input.cityMunicipalityPsgcCode ? { cityMunicipalityPsgcCode: input.cityMunicipalityPsgcCode } : {}),
-    ...(input.provincePsgcCode ? { provincePsgcCode: input.provincePsgcCode } : {}),
-    ...(input.regionPsgcCode ? { regionPsgcCode: input.regionPsgcCode } : {}),
-    ...(input.postalCode ? { postalCode: input.postalCode } : {}),
-    ...(input.additionalDirections ? { additionalDirections: input.additionalDirections } : {}),
   };
 }
 

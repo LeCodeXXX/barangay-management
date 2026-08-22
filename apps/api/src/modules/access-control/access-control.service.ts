@@ -1,4 +1,4 @@
-import type { PermissionEffect, ScopeType } from "@prisma/client";
+import type { ScopeType } from "@prisma/client";
 import { AuditService } from "../audit/audit.service.js";
 import { ConflictError, NotFoundError } from "../../shared/errors/application-error.js";
 import { AccessControlRepository } from "./access-control.repository.js";
@@ -96,34 +96,6 @@ export class AccessControlService {
     return role;
   }
 
-  async replaceRolePermissions(
-    roleId: string,
-    permissions: Array<{ permissionId: string; effect: PermissionEffect }>,
-    actorAccountId: string,
-  ) {
-    await this.repository.transaction(async (transaction) => {
-      const [role, permissionCount, previous] = await Promise.all([
-        transaction.role.findUnique({ where: { id: roleId }, select: { id: true } }),
-        transaction.permission.count({ where: { id: { in: permissions.map((item) => item.permissionId) }, active: true } }),
-        transaction.rolePermission.findMany({ where: { roleId }, select: { permissionId: true, effect: true } }),
-      ]);
-      if (!role) throw new NotFoundError("Role");
-      if (permissionCount !== permissions.length) throw new ConflictError("One or more permissions are missing or inactive.");
-      await transaction.rolePermission.deleteMany({ where: { roleId } });
-      if (permissions.length > 0) {
-        await transaction.rolePermission.createMany({ data: permissions.map((item) => ({ roleId, ...item })) });
-      }
-      await this.audit.record({
-        actorAccountId,
-        action: "ROLE_PERMISSIONS_REPLACED",
-        targetType: "Role",
-        targetId: roleId,
-        oldValue: { permissions: previous },
-        newValue: { permissions },
-      }, transaction);
-    });
-  }
-
   async createAssignment(input: {
     personId: string;
     accountId: string;
@@ -137,6 +109,10 @@ export class AccessControlService {
     if (input.roles.length === 0 || input.roles.some((role) => role.scopes.length === 0)) {
       throw new ConflictError("Every assignment requires at least one role and every role requires an explicit scope.");
     }
+    if (input.accountId === actorAccountId) {
+      throw new ConflictError("You cannot create an official assignment for your own account.", "SELF_ESCALATION_DENIED");
+    }
+    validateAssignmentAuthorityDates(input.startAt, input.endAt, input.roles);
     return this.repository.transaction(async (transaction) => {
       const [person, account, position, roleCount] = await Promise.all([
         transaction.person.findUnique({ where: { id: input.personId }, select: { id: true } }),
@@ -204,8 +180,18 @@ export class AccessControlService {
     if (!assignment) throw new NotFoundError("Official assignment");
     if (assignment.status !== "PENDING") throw new ConflictError("Only pending assignments can be approved.");
     if (assignment.createdByAccountId === actorAccountId) throw new ConflictError("The assignment creator cannot approve the same assignment.");
+    if (assignment.accountId === actorAccountId) throw new ConflictError("The assignment recipient cannot approve their own assignment.", "SELF_ESCALATION_DENIED");
     if (assignment.roles.length === 0 || assignment.roles.some((role) => role.scopes.length === 0)) {
       throw new ConflictError("The assignment has a role without an explicit scope.");
+    }
+    if (assignment.endAt && assignment.endAt <= new Date()) throw new ConflictError("An expired assignment cannot be approved.");
+    if (assignment.account.status !== "ACTIVE"
+      || assignment.account.identityStatus !== "VERIFIED"
+      || !assignment.account.personLinks.some((link) => link.personId === assignment.personId)) {
+      throw new ConflictError("The assigned account must remain active, identity-verified, and linked to the official.");
+    }
+    if (assignment.roles.some((role) => role.role.requiresMfa) && assignment.account.mfaStatus !== "ENROLLED") {
+      throw new ConflictError("The assigned account must enroll MFA before this assignment can be activated.", "TARGET_MFA_REQUIRED");
     }
     const updated = await this.repository.prisma.officialAssignment.update({
       where: { id: assignmentId },
@@ -230,26 +216,122 @@ export class AccessControlService {
   ) {
     const assignment = await this.repository.findAssignment(assignmentId);
     if (!assignment) throw new NotFoundError("Official assignment");
-    if (!(["ACTIVE", "SUSPENDED"] as const).includes(assignment.status as "ACTIVE" | "SUSPENDED")) {
+    if (status === "SUSPENDED" && assignment.status !== "ACTIVE") {
+      throw new ConflictError("This assignment cannot transition to the requested status.");
+    }
+    if (status === "REVOKED" && !(["PENDING", "ACTIVE", "SUSPENDED"] as const).includes(assignment.status as "PENDING" | "ACTIVE" | "SUSPENDED")) {
       throw new ConflictError("This assignment cannot transition to the requested status.");
     }
     const now = new Date();
+    return this.repository.transaction(async (transaction) => {
+      const updated = await transaction.officialAssignment.update({
+        where: { id: assignmentId },
+        data: status === "REVOKED"
+          ? { status, revokedAt: now, revocationReason: reason }
+          : { status, suspendedAt: now, suspendedByAccountId: actorAccountId, suspensionReason: reason },
+        select: { id: true, status: true },
+      });
+      if (status === "REVOKED") {
+        await transaction.assignmentRole.updateMany({
+          where: { officialAssignmentId: assignmentId, status: { in: ["ACTIVE", "SUSPENDED"] } },
+          data: { status: "REVOKED", revokedAt: now, revokedByAccountId: actorAccountId, revocationReason: reason },
+        });
+      }
+      await this.audit.record({
+        actorAccountId,
+        subjectPersonId: assignment.personId,
+        action: `OFFICIAL_ASSIGNMENT_${status}`,
+        targetType: "OfficialAssignment",
+        targetId: assignmentId,
+        oldValue: { status: assignment.status },
+        newValue: { status },
+        reason,
+      }, transaction);
+      return updated;
+    });
+  }
+
+  async resumeAssignment(assignmentId: string, reason: string, actorAccountId: string) {
+    const assignment = await this.repository.findAssignment(assignmentId);
+    if (!assignment) throw new NotFoundError("Official assignment");
+    if (assignment.status !== "SUSPENDED") throw new ConflictError("Only a suspended assignment can be resumed.");
+    if (assignment.accountId === actorAccountId) throw new ConflictError("You cannot resume your own assignment.", "SELF_ESCALATION_DENIED");
+    if (assignment.endAt && assignment.endAt <= new Date()) throw new ConflictError("An expired assignment cannot be resumed.");
+    if (assignment.account.status !== "ACTIVE"
+      || assignment.account.identityStatus !== "VERIFIED"
+      || !assignment.account.personLinks.some((link) => link.personId === assignment.personId)) {
+      throw new ConflictError("The assigned account must remain active, identity-verified, and linked to the official.");
+    }
+    if (assignment.roles.some((role) => role.role.requiresMfa) && assignment.account.mfaStatus !== "ENROLLED") {
+      throw new ConflictError("The assigned account must restore MFA before this assignment can be resumed.", "TARGET_MFA_REQUIRED");
+    }
     const updated = await this.repository.prisma.officialAssignment.update({
       where: { id: assignmentId },
-      data: status === "REVOKED"
-        ? { status, revokedAt: now, revocationReason: reason }
-        : { status, notes: reason },
+      data: {
+        status: "ACTIVE",
+        lastResumedAt: new Date(),
+        lastResumedByAccountId: actorAccountId,
+        suspendedAt: null,
+        suspendedByAccountId: null,
+        suspensionReason: null,
+      },
       select: { id: true, status: true },
     });
     await this.audit.record({
       actorAccountId,
       subjectPersonId: assignment.personId,
-      action: `OFFICIAL_ASSIGNMENT_${status}`,
+      action: "OFFICIAL_ASSIGNMENT_RESUMED",
       targetType: "OfficialAssignment",
       targetId: assignmentId,
+      oldValue: { status: assignment.status },
+      newValue: { status: "ACTIVE" },
       reason,
     });
     return updated;
+  }
+
+  async endAssignment(assignmentId: string, reason: string, actorAccountId: string) {
+    const assignment = await this.repository.findAssignment(assignmentId);
+    if (!assignment) throw new NotFoundError("Official assignment");
+    if (!(["ACTIVE", "SUSPENDED"] as const).includes(assignment.status as "ACTIVE" | "SUSPENDED")) {
+      throw new ConflictError("Only an active or suspended assignment can be ended.");
+    }
+    const now = new Date();
+    if (assignment.startAt >= now) throw new ConflictError("A future assignment must be revoked instead of ended.");
+    return this.repository.transaction(async (transaction) => {
+      const updated = await transaction.officialAssignment.update({
+        where: { id: assignmentId },
+        data: { status: "ENDED", endedAt: now, endAt: now, endReason: reason },
+        select: { id: true, status: true, endedAt: true },
+      });
+      await transaction.assignmentRole.updateMany({
+        where: {
+          officialAssignmentId: assignmentId,
+          status: { in: ["ACTIVE", "SUSPENDED"] },
+          startsAt: { lte: now },
+        },
+        data: { status: "ENDED", endsAt: now },
+      });
+      await transaction.assignmentRole.updateMany({
+        where: {
+          officialAssignmentId: assignmentId,
+          status: { in: ["ACTIVE", "SUSPENDED"] },
+          startsAt: { gt: now },
+        },
+        data: { status: "ENDED" },
+      });
+      await this.audit.record({
+        actorAccountId,
+        subjectPersonId: assignment.personId,
+        action: "OFFICIAL_ASSIGNMENT_ENDED",
+        targetType: "OfficialAssignment",
+        targetId: assignmentId,
+        oldValue: { status: assignment.status, scheduledEndAt: assignment.endAt?.toISOString() ?? null },
+        newValue: { status: "ENDED", endedAt: now.toISOString() },
+        reason,
+      }, transaction);
+      return updated;
+    });
   }
 
   async roleDifferences(assignmentId: string) {
@@ -263,91 +345,27 @@ export class AccessControlService {
     };
   }
 
-  async addAssignmentRole(assignmentId: string, input: AssignmentRoleInput, actorAccountId: string) {
-    if (input.scopes.length === 0) throw new ConflictError("An assignment role requires an explicit scope.");
-    const assignment = await this.repository.findAssignment(assignmentId);
-    if (!assignment) throw new NotFoundError("Official assignment");
-    const role = await this.repository.prisma.assignmentRole.create({
-      data: {
-        officialAssignmentId: assignmentId,
-        roleId: input.roleId,
-        startsAt: input.startsAt,
-        ...(input.endsAt ? { endsAt: input.endsAt } : {}),
-        grantedByAccountId: actorAccountId,
-        scopes: {
-          create: input.scopes.map((scope) => ({
-            scopeType: scope.scopeType,
-            scopeValue: scope.scopeValue,
-            createdByAccountId: actorAccountId,
-            ...(scope.startsAt ? { startsAt: scope.startsAt } : {}),
-            ...(scope.endsAt ? { endsAt: scope.endsAt } : {}),
-          })),
-        },
-      },
-      select: { id: true, roleId: true, status: true },
-    });
-    await this.audit.record({ actorAccountId, subjectPersonId: assignment.personId, action: "ASSIGNMENT_ROLE_GRANTED", targetType: "AssignmentRole", targetId: role.id });
-    return role;
-  }
+}
 
-  async revokeAssignmentRole(roleGrantId: string, reason: string, actorAccountId: string) {
-    const existing = await this.repository.prisma.assignmentRole.findUnique({
-      where: { id: roleGrantId },
-      select: { id: true, status: true, officialAssignment: { select: { personId: true } } },
-    });
-    if (!existing) throw new NotFoundError("Assignment role");
-    if (existing.status !== "ACTIVE") throw new ConflictError("Only an active assignment role can be revoked.");
-    const updated = await this.repository.prisma.assignmentRole.update({
-      where: { id: roleGrantId },
-      data: { status: "REVOKED", revokedAt: new Date(), revokedByAccountId: actorAccountId, revocationReason: reason },
-      select: { id: true, status: true },
-    });
-    await this.audit.record({ actorAccountId, subjectPersonId: existing.officialAssignment.personId, action: "ASSIGNMENT_ROLE_REVOKED", targetType: "AssignmentRole", targetId: roleGrantId, reason });
-    return updated;
-  }
-
-  async addOverride(assignmentId: string, input: {
-    permissionId: string;
-    effect: PermissionEffect;
-    scopeType: ScopeType;
-    scopeValue: string;
-    reason: string;
-    startsAt: Date;
-    endsAt?: Date | undefined;
-  }, actorAccountId: string) {
-    const assignment = await this.repository.findAssignment(assignmentId);
-    if (!assignment) throw new NotFoundError("Official assignment");
-    const override = await this.repository.prisma.assignmentPermissionOverride.create({
-      data: {
-        officialAssignmentId: assignmentId,
-        permissionId: input.permissionId,
-        effect: input.effect,
-        scopeType: input.scopeType,
-        scopeValue: input.scopeValue,
-        reason: input.reason,
-        startsAt: input.startsAt,
-        ...(input.endsAt ? { endsAt: input.endsAt } : {}),
-        createdByAccountId: actorAccountId,
-      },
-      select: { id: true, effect: true },
-    });
-    await this.audit.record({ actorAccountId, subjectPersonId: assignment.personId, action: "ASSIGNMENT_PERMISSION_OVERRIDE_CREATED", targetType: "AssignmentPermissionOverride", targetId: override.id, reason: input.reason });
-    return override;
-  }
-
-  async revokeOverride(overrideId: string, reason: string, actorAccountId: string) {
-    const existing = await this.repository.prisma.assignmentPermissionOverride.findUnique({
-      where: { id: overrideId },
-      select: { id: true, revokedAt: true, officialAssignment: { select: { personId: true } } },
-    });
-    if (!existing) throw new NotFoundError("Permission override");
-    if (existing.revokedAt) throw new ConflictError("The permission override is already revoked.");
-    const updated = await this.repository.prisma.assignmentPermissionOverride.update({
-      where: { id: overrideId },
-      data: { revokedAt: new Date(), revokedByAccountId: actorAccountId, revocationReason: reason },
-      select: { id: true, revokedAt: true },
-    });
-    await this.audit.record({ actorAccountId, subjectPersonId: existing.officialAssignment.personId, action: "ASSIGNMENT_PERMISSION_OVERRIDE_REVOKED", targetType: "AssignmentPermissionOverride", targetId: overrideId, reason });
-    return updated;
+function validateAssignmentAuthorityDates(
+  assignmentStart: Date,
+  assignmentEnd: Date | undefined,
+  roles: AssignmentRoleInput[],
+): void {
+  for (const role of roles) {
+    if (role.startsAt < assignmentStart
+      || (assignmentEnd && role.startsAt >= assignmentEnd)
+      || (assignmentEnd && role.endsAt && role.endsAt > assignmentEnd)) {
+      throw new ConflictError("Role-grant dates must remain within the official assignment dates.");
+    }
+    if (role.endsAt && role.endsAt <= role.startsAt) throw new ConflictError("Role-grant end must be after its start.");
+    for (const scope of role.scopes) {
+      const scopeStart = scope.startsAt ?? role.startsAt;
+      const scopeEnd = scope.endsAt ?? role.endsAt;
+      if (scopeStart < role.startsAt || (role.endsAt && (!scopeEnd || scopeEnd > role.endsAt))) {
+        throw new ConflictError("Scope dates must remain within their role-grant dates.");
+      }
+      if (scopeEnd && scopeEnd <= scopeStart) throw new ConflictError("Scope end must be after its start.");
+    }
   }
 }

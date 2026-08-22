@@ -5,6 +5,7 @@ export const uuidParamsSchema = z.object({ id: z.uuid() });
 export const registrationParamsSchema = z.object({ requestId: z.uuid() });
 export const householdParamsSchema = z.object({ householdId: z.uuid() });
 export const memberParamsSchema = z.object({ householdId: z.uuid(), memberId: z.uuid() });
+export const mergeParamsSchema = z.object({ mergeId: z.uuid() });
 
 export const addressSchema = z.object({
   unitOrHouseNumber: z.string().max(80).optional(),
@@ -18,6 +19,14 @@ export const addressSchema = z.object({
   regionPsgcCode: z.string().regex(/^\d{10}$/).optional(),
   postalCode: z.string().max(10).optional(),
   additionalDirections: z.string().max(500).optional(),
+});
+
+export const verifiedResidenceAddressSchema = addressSchema.extend({
+  purok: z.string().min(1).max(100),
+  barangayPsgcCode: z.string().regex(/^\d{10}$/),
+  cityMunicipalityPsgcCode: z.string().regex(/^\d{10}$/),
+  provincePsgcCode: z.string().regex(/^\d{10}$/),
+  regionPsgcCode: z.string().regex(/^\d{10}$/),
 });
 
 const personFieldsSchema = z.object({
@@ -52,13 +61,7 @@ export const searchPeopleSchema = z.object({
 export const createRegistrationSchema = z.object({
   applicantPersonId: z.uuid(),
   accountId: z.uuid().optional(),
-  proposedAddress: addressSchema.extend({
-    purok: z.string().min(1).max(100),
-    barangayPsgcCode: z.string().regex(/^\d{10}$/),
-    cityMunicipalityPsgcCode: z.string().regex(/^\d{10}$/),
-    provincePsgcCode: z.string().regex(/^\d{10}$/),
-    regionPsgcCode: z.string().regex(/^\d{10}$/),
-  }),
+  proposedAddress: verifiedResidenceAddressSchema,
   proposedHouseholdId: z.uuid().optional(),
   proposedHouseholdRelationship: z.enum(["HEAD", "SPOUSE", "CHILD", "PARENT", "SIBLING", "GRANDPARENT", "GRANDCHILD", "RELATIVE", "NON_RELATIVE", "OTHER"]).optional(),
   residentSince: z.coerce.date().max(new Date()),
@@ -89,6 +92,30 @@ export const endMembershipSchema = z.object({
   leftAt: z.coerce.date().max(new Date()),
   reason: z.string().min(5).max(500),
 });
+
+export const endResidencySchema = z.object({
+  endedAt: z.coerce.date().max(new Date()),
+  endReason: z.enum(["MOVED_OUT", "TRANSFERRED", "DECEASED", "CORRECTION", "OTHER"]),
+  notes: z.string().max(1000).optional(),
+});
+
+export const reactivateResidencySchema = z.object({
+  startedAt: z.coerce.date().max(new Date()),
+  address: verifiedResidenceAddressSchema,
+  householdId: z.uuid().optional(),
+  householdRelationship: z.enum(["HEAD", "SPOUSE", "CHILD", "PARENT", "SIBLING", "GRANDPARENT", "GRANDCHILD", "RELATIVE", "NON_RELATIVE", "OTHER"]).optional(),
+  notes: z.string().max(1000).optional(),
+}).refine((value) => Boolean(value.householdId) === Boolean(value.householdRelationship), {
+  message: "Household and household relationship must be provided together.",
+});
+
+export const mergeReviewQuerySchema = z.object({ sourcePersonId: z.uuid(), targetPersonId: z.uuid() });
+export const mergePeopleSchema = mergeReviewQuerySchema.extend({
+  reason: z.string().min(10).max(1000),
+  reviewedSourceUpdatedAt: z.coerce.date(),
+  reviewedTargetUpdatedAt: z.coerce.date(),
+});
+export const revertMergeSchema = z.object({ reason: z.string().min(10).max(1000) });
 
 export type CreatePersonInput = z.infer<typeof createPersonSchema>;
 export type UpdatePersonInput = z.infer<typeof updatePersonSchema>;

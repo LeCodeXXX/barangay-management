@@ -104,6 +104,14 @@ export class AccessControlRepository {
         startAt: true,
         endAt: true,
         createdByAccountId: true,
+        account: {
+          select: {
+            status: true,
+            identityStatus: true,
+            mfaStatus: true,
+            personLinks: { where: { status: "ACTIVE" }, select: { personId: true } },
+          },
+        },
         position: {
           select: {
             defaultRoles: { select: { roleId: true, role: { select: { code: true } } } },
@@ -111,7 +119,12 @@ export class AccessControlRepository {
         },
         roles: {
           where: { status: "ACTIVE" },
-          select: { id: true, roleId: true, role: { select: { code: true } }, scopes: { select: { id: true } } },
+          select: {
+            id: true,
+            roleId: true,
+            role: { select: { code: true, requiresMfa: true } },
+            scopes: { select: { id: true, scopeType: true, scopeValue: true } },
+          },
         },
       },
     });

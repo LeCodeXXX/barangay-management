@@ -1,5 +1,5 @@
-import type { PermissionEffect, ScopeType } from "@prisma/client";
-import { AuthorizationError } from "../../shared/errors/application-error.js";
+import type { PermissionEffect, RiskLevel, ScopeType } from "@prisma/client";
+import { AuthorizationError, MfaRequiredError } from "../../shared/errors/application-error.js";
 import { AuthorizationRepository } from "./authorization.repository.js";
 
 export type ActiveAssignments = Awaited<ReturnType<AuthorizationRepository["findActiveAssignments"]>>;
@@ -16,8 +16,10 @@ export interface RequiredScope {
 interface PermissionGrant {
   code: string;
   effect: PermissionEffect;
-  scopeType: ScopeType;
-  scopeValue: string;
+  assignmentId: string;
+  positionCode: string;
+  roleCode?: string;
+  requiresMfa: boolean;
 }
 
 export interface EffectiveAuthorization {
@@ -25,12 +27,18 @@ export interface EffectiveAuthorization {
   assignmentIds: string[];
   roleCodes: string[];
   positionCodes: string[];
+  mfaRequired: boolean;
 }
 
 export class AuthorizationService {
   constructor(private readonly repository: AuthorizationAssignmentSource) {}
 
-  async evaluate(accountId: string, permissionCode: string, requiredScope: RequiredScope): Promise<EffectiveAuthorization> {
+  async evaluate(
+    accountId: string,
+    permissionCode: string,
+    requiredScope: RequiredScope,
+    mfaVerified = false,
+  ): Promise<EffectiveAuthorization> {
     const now = new Date();
     const assignments = await this.repository.findActiveAssignments(accountId, now);
     const grants: PermissionGrant[] = [];
@@ -43,27 +51,25 @@ export class AuthorizationService {
         if (!assignmentRole.role.active || !scopeListMatches(assignmentRole.scopes, requiredScope, now)) {
           continue;
         }
-        assignmentIds.add(assignment.id);
-        roleCodes.add(assignmentRole.role.code);
-        positionCodes.add(assignment.position.code);
         for (const rolePermission of assignmentRole.role.permissions) {
           grants.push({
             code: rolePermission.permission.code,
             effect: rolePermission.effect,
-            scopeType: requiredScope.type,
-            scopeValue: requiredScope.value,
+            assignmentId: assignment.id,
+            positionCode: assignment.position.code,
+            roleCode: assignmentRole.role.code,
+            requiresMfa: assignmentRole.role.requiresMfa || permissionRequiresMfa(rolePermission.permission.riskLevel),
           });
         }
       }
       for (const override of assignment.overrides) {
         if (scopeMatches(override.scopeType, override.scopeValue, requiredScope)) {
-          assignmentIds.add(assignment.id);
-          positionCodes.add(assignment.position.code);
           grants.push({
             code: override.permission.code,
             effect: override.effect,
-            scopeType: override.scopeType,
-            scopeValue: override.scopeValue,
+            assignmentId: assignment.id,
+            positionCode: assignment.position.code,
+            requiresMfa: permissionRequiresMfa(override.permission.riskLevel),
           });
         }
       }
@@ -71,22 +77,42 @@ export class AuthorizationService {
 
     const relevant = grants.filter((grant) => grant.code === permissionCode);
     const denied = relevant.some((grant) => grant.effect === "DENY");
-    const allowed = !denied && relevant.some((grant) => grant.effect === "ALLOW");
+    const eligibleAllows = relevant.filter((grant) => grant.effect === "ALLOW" && (!grant.requiresMfa || mfaVerified));
+    const mfaRequired = !denied && eligibleAllows.length === 0
+      && relevant.some((grant) => grant.effect === "ALLOW" && grant.requiresMfa);
+    const allowed = !denied && eligibleAllows.length > 0;
+    const attribution = allowed ? eligibleAllows : relevant;
+    for (const grant of attribution) {
+      assignmentIds.add(grant.assignmentId);
+      positionCodes.add(grant.positionCode);
+      if (grant.roleCode) roleCodes.add(grant.roleCode);
+    }
     return {
       allowed,
       assignmentIds: [...assignmentIds],
       roleCodes: [...roleCodes],
       positionCodes: [...positionCodes],
+      mfaRequired,
     };
   }
 
-  async require(accountId: string, permissionCode: string, requiredScope: RequiredScope): Promise<EffectiveAuthorization> {
-    const result = await this.evaluate(accountId, permissionCode, requiredScope);
+  async require(
+    accountId: string,
+    permissionCode: string,
+    requiredScope: RequiredScope,
+    mfaVerified = false,
+  ): Promise<EffectiveAuthorization> {
+    const result = await this.evaluate(accountId, permissionCode, requiredScope, mfaVerified);
     if (!result.allowed) {
+      if (result.mfaRequired) throw new MfaRequiredError();
       throw new AuthorizationError();
     }
     return result;
   }
+}
+
+function permissionRequiresMfa(riskLevel: RiskLevel): boolean {
+  return riskLevel === "HIGH" || riskLevel === "CRITICAL";
 }
 
 export function scopeMatches(scopeType: ScopeType, scopeValue: string, required: RequiredScope): boolean {

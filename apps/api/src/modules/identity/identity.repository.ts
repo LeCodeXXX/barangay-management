@@ -14,9 +14,10 @@ export class IdentityRepository {
         failedLoginCount: true,
         lockedUntil: true,
         securityVersion: true,
+        mfaStatus: true,
         personLinks: {
           where: { status: "ACTIVE" },
-          select: { personId: true },
+          select: { personId: true, person: { select: { mergedIntoPersonId: true } } },
           take: 1,
         },
       },
@@ -42,6 +43,7 @@ export class IdentityRepository {
     tokenHash: string;
     tokenFamilyId: string;
     expiresAt: Date;
+    mfaVerifiedAt?: Date;
     ipAddress?: string;
     userAgent?: string;
   }) {
@@ -51,6 +53,7 @@ export class IdentityRepository {
         tokenHash: input.tokenHash,
         tokenFamilyId: input.tokenFamilyId,
         expiresAt: input.expiresAt,
+        ...(input.mfaVerifiedAt ? { mfaVerifiedAt: input.mfaVerifiedAt } : {}),
         ...(input.ipAddress ? { ipAddress: input.ipAddress } : {}),
         ...(input.userAgent ? { userAgent: input.userAgent } : {}),
       },
@@ -68,13 +71,15 @@ export class IdentityRepository {
         expiresAt: true,
         rotatedAt: true,
         revokedAt: true,
+        mfaVerifiedAt: true,
         account: {
           select: {
             status: true,
             securityVersion: true,
+            mfaStatus: true,
             personLinks: {
               where: { status: "ACTIVE" },
-              select: { personId: true },
+              select: { personId: true, person: { select: { mergedIntoPersonId: true } } },
               take: 1,
             },
           },
@@ -89,6 +94,7 @@ export class IdentityRepository {
     tokenHash: string;
     tokenFamilyId: string;
     expiresAt: Date;
+    mfaVerifiedAt?: Date;
     ipAddress?: string;
     userAgent?: string;
   }) {
@@ -103,6 +109,7 @@ export class IdentityRepository {
           tokenHash: input.tokenHash,
           tokenFamilyId: input.tokenFamilyId,
           expiresAt: input.expiresAt,
+          ...(input.mfaVerifiedAt ? { mfaVerifiedAt: input.mfaVerifiedAt } : {}),
           ...(input.ipAddress ? { ipAddress: input.ipAddress } : {}),
           ...(input.userAgent ? { userAgent: input.userAgent } : {}),
         },
@@ -130,13 +137,16 @@ export class IdentityRepository {
       where: { id: sessionId, accountId, revokedAt: null, expiresAt: { gt: new Date() } },
       select: {
         id: true,
+        mfaVerifiedAt: true,
         account: {
           select: {
             status: true,
             securityVersion: true,
+            mustChangePassword: true,
+            mfaStatus: true,
             personLinks: {
               where: { status: "ACTIVE" },
-              select: { personId: true },
+              select: { personId: true, person: { select: { mergedIntoPersonId: true } } },
               take: 1,
             },
           },

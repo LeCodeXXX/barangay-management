@@ -3,6 +3,8 @@ export interface AuthContext {
   personId: string;
   sessionId: string;
   securityVersion: number;
+  mustChangePassword: boolean;
+  mfaVerified: boolean;
 }
 
 export interface AccessTokenPayload {

@@ -8,6 +8,8 @@ const basicPersonSelect = {
   legalSuffix: true,
   unstructuredName: true,
   status: true,
+  mergedIntoPersonId: true,
+  mergedInto: { select: { id: true, legalFirstName: true, legalLastName: true, unstructuredName: true } },
   residentProfile: { select: { residentNumber: true, status: true } },
   createdAt: true,
   updatedAt: true,

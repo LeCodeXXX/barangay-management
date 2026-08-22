@@ -36,7 +36,7 @@ try {
       data: {
         code: "BOOTSTRAP_ADMINISTRATOR",
         name: "Bootstrap Administrator",
-        description: "Initial administrative role. Replace with narrower operational roles after setup.",
+        description: "Temporary installation role. Complete the governance transition to replace and deactivate it.",
         requiresMfa: true,
         permissions: { create: permissionIds.map((permissionId) => ({ permissionId })) },
       },
@@ -128,6 +128,7 @@ try {
     return { accountId: account.id, personId: person.id, assignmentId: assignment.id };
   });
   process.stdout.write(`Initial administrator created: ${JSON.stringify(result)}\n`);
+  process.stdout.write("Change the temporary password, enroll MFA, prepare two governance accounts, then complete the one-time governance transition.\n");
 } finally {
   await prisma.$disconnect();
 }

@@ -28,6 +28,18 @@ export class AuthorizationError extends ApplicationError {
   }
 }
 
+export class MfaRequiredError extends ApplicationError {
+  constructor() {
+    super("Fresh multi-factor authentication is required for this action.", 403, "MFA_REQUIRED");
+  }
+}
+
+export class PasswordChangeRequiredError extends ApplicationError {
+  constructor() {
+    super("Change the temporary password before performing privileged actions.", 403, "PASSWORD_CHANGE_REQUIRED");
+  }
+}
+
 export class NotFoundError extends ApplicationError {
   constructor(resource: string) {
     super(`${resource} was not found.`, 404, "NOT_FOUND");

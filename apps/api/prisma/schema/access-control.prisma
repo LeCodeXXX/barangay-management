@@ -59,27 +59,33 @@ model RolePermission {
 }
 
 model OfficialAssignment {
-  id                  String                         @id @default(uuid()) @db.Uuid
-  personId            String                         @db.Uuid
-  accountId           String                         @db.Uuid
-  positionId          String                         @db.Uuid
-  status              OfficialAssignmentStatus       @default(PENDING)
-  startAt             DateTime
-  endAt               DateTime?
-  sourceOfAuthority   String?                        @db.VarChar(200)
-  notes               String?                        @db.VarChar(1000)
-  createdByAccountId  String                         @db.Uuid
-  approvedByAccountId String?                        @db.Uuid
-  createdAt           DateTime                       @default(now())
-  approvedAt          DateTime?
-  endedAt             DateTime?
-  revokedAt           DateTime?
-  revocationReason    String?                        @db.VarChar(500)
-  person              Person                         @relation(fields: [personId], references: [id], onDelete: Restrict)
-  account             Account                        @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  position            Position                       @relation(fields: [positionId], references: [id], onDelete: Restrict)
-  roles               AssignmentRole[]
-  overrides           AssignmentPermissionOverride[]
+  id                     String                         @id @default(uuid()) @db.Uuid
+  personId               String                         @db.Uuid
+  accountId              String                         @db.Uuid
+  positionId             String                         @db.Uuid
+  status                 OfficialAssignmentStatus       @default(PENDING)
+  startAt                DateTime
+  endAt                  DateTime?
+  sourceOfAuthority      String?                        @db.VarChar(200)
+  notes                  String?                        @db.VarChar(1000)
+  createdByAccountId     String                         @db.Uuid
+  approvedByAccountId    String?                        @db.Uuid
+  createdAt              DateTime                       @default(now())
+  approvedAt             DateTime?
+  suspendedAt            DateTime?
+  suspendedByAccountId   String?                        @db.Uuid
+  suspensionReason       String?                        @db.VarChar(500)
+  lastResumedAt          DateTime?
+  lastResumedByAccountId String?                        @db.Uuid
+  endedAt                DateTime?
+  endReason              String?                        @db.VarChar(500)
+  revokedAt              DateTime?
+  revocationReason       String?                        @db.VarChar(500)
+  person                 Person                         @relation(fields: [personId], references: [id], onDelete: Restrict)
+  account                Account                        @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  position               Position                       @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  roles                  AssignmentRole[]
+  overrides              AssignmentPermissionOverride[]
 
   @@index([accountId, status, startAt, endAt])
   @@index([personId, status])
@@ -141,4 +147,22 @@ model AssignmentPermissionOverride {
 
   @@index([officialAssignmentId, startsAt, endsAt, revokedAt])
   @@index([permissionId, scopeType, scopeValue])
+}
+
+model AccessControlChangeRequest {
+  id                   String                    @id @default(uuid()) @db.Uuid
+  type                 AccessControlChangeType
+  status               AccessControlChangeStatus @default(PENDING)
+  targetId             String                    @db.Uuid
+  payload              Json
+  reason               String                    @db.VarChar(1000)
+  requestedByAccountId String                    @db.Uuid
+  requestedAt          DateTime                  @default(now())
+  reviewedByAccountId  String?                   @db.Uuid
+  reviewedAt           DateTime?
+  reviewReason         String?                   @db.VarChar(1000)
+  appliedAt            DateTime?
+
+  @@index([status, requestedAt])
+  @@index([type, targetId, status])
 }

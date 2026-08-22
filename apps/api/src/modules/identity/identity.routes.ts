@@ -8,6 +8,7 @@ import { IdentityService } from "./identity.service.js";
 const loginSchema = z.object({
   identifier: z.string().min(3).max(320),
   password: z.string().min(8).max(200),
+  mfaCode: z.string().min(6).max(32).optional(),
 });
 
 const changePasswordSchema = z.object({
@@ -26,12 +27,13 @@ export async function registerIdentityRoutes(
 
   app.post("/auth/login", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
     const body = loginSchema.parse(request.body);
-    const session = await identityService.login(body.identifier, body.password, requestMetadata(request));
+    const session = await identityService.login(body.identifier, body.password, body.mfaCode, requestMetadata(request));
     reply.setCookie(REFRESH_COOKIE, session.refreshToken, refreshCookieOptions(config));
     return {
       accessToken: createAccessToken(app, session, config),
       expiresIn: config.ACCESS_TOKEN_TTL,
       mustChangePassword: session.mustChangePassword,
+      mfaVerified: Boolean(session.mfaVerifiedAt),
     };
   });
 
@@ -42,7 +44,11 @@ export async function registerIdentityRoutes(
     }
     const session = await identityService.refresh(refreshToken, requestMetadata(request));
     reply.setCookie(REFRESH_COOKIE, session.refreshToken, refreshCookieOptions(config));
-    return { accessToken: createAccessToken(app, session, config), expiresIn: config.ACCESS_TOKEN_TTL };
+    return {
+      accessToken: createAccessToken(app, session, config),
+      expiresIn: config.ACCESS_TOKEN_TTL,
+      mfaVerified: Boolean(session.mfaVerifiedAt),
+    };
   });
 
   app.post("/auth/logout", async (request, reply) => {
