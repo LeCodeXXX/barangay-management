@@ -1,0 +1,25 @@
+model AuditEvent {
+  id                   String         @id @default(uuid()) @db.Uuid
+  actorAccountId       String?        @db.Uuid
+  actorPersonId        String?        @db.Uuid
+  officialAssignmentId String?        @db.Uuid
+  actingRoleCodes      String[]
+  actingPositionCode   String?        @db.VarChar(80)
+  subjectPersonId      String?        @db.Uuid
+  action               String         @db.VarChar(160)
+  targetType           String         @db.VarChar(100)
+  targetId             String         @db.VarChar(100)
+  intakeChannel        IntakeChannel?
+  contextType          String?        @db.VarChar(100)
+  contextId            String?        @db.VarChar(100)
+  oldValue             Json?
+  newValue             Json?
+  reason               String?        @db.VarChar(1000)
+  ipAddress            String?        @db.VarChar(64)
+  userAgent            String?        @db.VarChar(500)
+  occurredAt           DateTime       @default(now())
+
+  @@index([actorAccountId, occurredAt])
+  @@index([subjectPersonId, occurredAt])
+  @@index([targetType, targetId, occurredAt])
+}

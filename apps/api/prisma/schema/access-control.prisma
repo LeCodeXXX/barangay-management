@@ -1,0 +1,144 @@
+model Position {
+  id           String                @id @default(uuid()) @db.Uuid
+  code         String                @unique @db.VarChar(80)
+  name         String                @db.VarChar(120)
+  description  String?               @db.VarChar(500)
+  active       Boolean               @default(true)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  defaultRoles PositionDefaultRole[]
+  assignments  OfficialAssignment[]
+}
+
+model Role {
+  id          String                @id @default(uuid()) @db.Uuid
+  code        String                @unique @db.VarChar(80)
+  name        String                @db.VarChar(120)
+  description String?               @db.VarChar(500)
+  requiresMfa Boolean               @default(false)
+  active      Boolean               @default(true)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  positions   PositionDefaultRole[]
+  permissions RolePermission[]
+  assignments AssignmentRole[]
+}
+
+model Permission {
+  id          String                         @id @default(uuid()) @db.Uuid
+  code        String                         @unique @db.VarChar(120)
+  module      String                         @db.VarChar(80)
+  description String                         @db.VarChar(500)
+  riskLevel   RiskLevel
+  active      Boolean                        @default(true)
+  roles       RolePermission[]
+  overrides   AssignmentPermissionOverride[]
+
+  @@index([module, active])
+}
+
+model PositionDefaultRole {
+  positionId         String   @db.Uuid
+  roleId             String   @db.Uuid
+  createdByAccountId String?  @db.Uuid
+  createdAt          DateTime @default(now())
+  position           Position @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  role               Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([positionId, roleId])
+}
+
+model RolePermission {
+  roleId       String           @db.Uuid
+  permissionId String           @db.Uuid
+  effect       PermissionEffect @default(ALLOW)
+  role         Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission   Permission       @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+}
+
+model OfficialAssignment {
+  id                  String                         @id @default(uuid()) @db.Uuid
+  personId            String                         @db.Uuid
+  accountId           String                         @db.Uuid
+  positionId          String                         @db.Uuid
+  status              OfficialAssignmentStatus       @default(PENDING)
+  startAt             DateTime
+  endAt               DateTime?
+  sourceOfAuthority   String?                        @db.VarChar(200)
+  notes               String?                        @db.VarChar(1000)
+  createdByAccountId  String                         @db.Uuid
+  approvedByAccountId String?                        @db.Uuid
+  createdAt           DateTime                       @default(now())
+  approvedAt          DateTime?
+  endedAt             DateTime?
+  revokedAt           DateTime?
+  revocationReason    String?                        @db.VarChar(500)
+  person              Person                         @relation(fields: [personId], references: [id], onDelete: Restrict)
+  account             Account                        @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  position            Position                       @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  roles               AssignmentRole[]
+  overrides           AssignmentPermissionOverride[]
+
+  @@index([accountId, status, startAt, endAt])
+  @@index([personId, status])
+  @@index([positionId, status])
+}
+
+model AssignmentRole {
+  id                   String                @id @default(uuid()) @db.Uuid
+  officialAssignmentId String                @db.Uuid
+  roleId               String                @db.Uuid
+  status               AssignmentRoleStatus  @default(ACTIVE)
+  startsAt             DateTime
+  endsAt               DateTime?
+  grantedByAccountId   String                @db.Uuid
+  grantedAt            DateTime              @default(now())
+  revokedByAccountId   String?               @db.Uuid
+  revokedAt            DateTime?
+  revocationReason     String?               @db.VarChar(500)
+  officialAssignment   OfficialAssignment    @relation(fields: [officialAssignmentId], references: [id], onDelete: Restrict)
+  role                 Role                  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  scopes               AssignmentRoleScope[]
+
+  @@index([officialAssignmentId, status, startsAt, endsAt])
+  @@index([roleId, status])
+}
+
+model AssignmentRoleScope {
+  id                 String         @id @default(uuid()) @db.Uuid
+  assignmentRoleId   String         @db.Uuid
+  scopeType          ScopeType
+  scopeValue         String         @db.VarChar(160)
+  startsAt           DateTime?
+  endsAt             DateTime?
+  createdByAccountId String         @db.Uuid
+  createdAt          DateTime       @default(now())
+  assignmentRole     AssignmentRole @relation(fields: [assignmentRoleId], references: [id], onDelete: Restrict)
+
+  @@unique([assignmentRoleId, scopeType, scopeValue])
+  @@index([scopeType, scopeValue])
+}
+
+model AssignmentPermissionOverride {
+  id                   String             @id @default(uuid()) @db.Uuid
+  officialAssignmentId String             @db.Uuid
+  permissionId         String             @db.Uuid
+  effect               PermissionEffect
+  scopeType            ScopeType
+  scopeValue           String             @db.VarChar(160)
+  reason               String             @db.VarChar(500)
+  startsAt             DateTime
+  endsAt               DateTime?
+  createdByAccountId   String             @db.Uuid
+  createdAt            DateTime           @default(now())
+  revokedByAccountId   String?            @db.Uuid
+  revokedAt            DateTime?
+  revocationReason     String?            @db.VarChar(500)
+  officialAssignment   OfficialAssignment @relation(fields: [officialAssignmentId], references: [id], onDelete: Restrict)
+  permission           Permission         @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@index([officialAssignmentId, startsAt, endsAt, revokedAt])
+  @@index([permissionId, scopeType, scopeValue])
+}

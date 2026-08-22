@@ -1,0 +1,72 @@
+model Account {
+  id                   String                        @id @default(uuid()) @db.Uuid
+  status               AccountStatus                 @default(PENDING_VERIFICATION)
+  passwordHash         String
+  passwordChangedAt    DateTime?
+  mustChangePassword   Boolean                       @default(false)
+  failedLoginCount     Int                           @default(0)
+  lockedUntil          DateTime?
+  securityVersion      Int                           @default(1)
+  identityStatus       VerificationStatus            @default(PENDING)
+  mfaStatus            MfaStatus                     @default(NOT_ENROLLED)
+  lastLoginAt          DateTime?
+  createdAt            DateTime                      @default(now())
+  updatedAt            DateTime                      @updatedAt
+  identifiers          AccountIdentifier[]
+  personLinks          AccountPersonLink[]
+  sessions             AuthSession[]
+  identityChecks       IdentityVerification[]
+  registrationRequests ResidentRegistrationRequest[]
+  officialAssignments  OfficialAssignment[]
+
+  @@index([status])
+}
+
+model AccountIdentifier {
+  id              String                @id @default(uuid()) @db.Uuid
+  accountId       String                @db.Uuid
+  type            AccountIdentifierType
+  value           String                @db.VarChar(320)
+  normalizedValue String                @unique @db.VarChar(320)
+  isPrimary       Boolean               @default(false)
+  verifiedAt      DateTime?
+  createdAt       DateTime              @default(now())
+  account         Account               @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([accountId])
+}
+
+model AccountPersonLink {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  accountId           String                  @db.Uuid
+  personId            String                  @db.Uuid
+  status              AccountPersonLinkStatus @default(PENDING)
+  linkedByAccountId   String?                 @db.Uuid
+  linkedAt            DateTime?
+  unlinkedByAccountId String?                 @db.Uuid
+  unlinkedAt          DateTime?
+  unlinkReason        String?                 @db.VarChar(500)
+  account             Account                 @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  person              Person                  @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  @@index([accountId, status])
+  @@index([personId, status])
+}
+
+model AuthSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  accountId        String    @db.Uuid
+  tokenHash        String    @unique @db.VarChar(64)
+  tokenFamilyId    String    @db.Uuid
+  expiresAt        DateTime
+  rotatedAt        DateTime?
+  revokedAt        DateTime?
+  revocationReason String?   @db.VarChar(200)
+  ipAddress        String?   @db.VarChar(64)
+  userAgent        String?   @db.VarChar(500)
+  createdAt        DateTime  @default(now())
+  account          Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([accountId, revokedAt])
+  @@index([tokenFamilyId])
+}

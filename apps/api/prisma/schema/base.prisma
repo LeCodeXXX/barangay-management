@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PersonStatus {
+  ACTIVE
+  DECEASED
+  ARCHIVED
+  MERGED
+}
+
+enum DataSource {
+  SELF_DECLARED
+  STAFF_ENTERED
+  IMPORTED
+  DOCUMENT_VERIFIED
+}
+
+enum SexAtBirth {
+  FEMALE
+  MALE
+  INTERSEX
+  NOT_RECORDED
+}
+
+enum ContactType {
+  MOBILE
+  EMAIL
+  LANDLINE
+}
+
+enum AddressType {
+  CURRENT_RESIDENCE
+  PERMANENT
+  MAILING
+  FORMER
+}
+
+enum VerificationStatus {
+  PENDING
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  EXPIRED
+}
+
+enum VerificationPurpose {
+  ACCOUNT_LINK
+  OFFICIAL_ASSIGNMENT
+  GENERAL_IDENTITY
+}
+
+enum ResidencyAssessmentResult {
+  VERIFIED_RESIDENT
+  CONFIRMED_NON_RESIDENT
+  INSUFFICIENT_EVIDENCE
+}
+
+enum ResidentProfileStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum ResidencyPeriodStatus {
+  ACTIVE
+  ENDED
+  VOID
+}
+
+enum ResidencyEndReason {
+  MOVED_OUT
+  TRANSFERRED
+  DECEASED
+  CORRECTION
+  OTHER
+}
+
+enum HouseholdStatus {
+  ACTIVE
+  RELOCATED
+  DISSOLVED
+  ARCHIVED
+}
+
+enum HouseholdRelationship {
+  HEAD
+  SPOUSE
+  CHILD
+  PARENT
+  SIBLING
+  GRANDPARENT
+  GRANDCHILD
+  RELATIVE
+  NON_RELATIVE
+  OTHER
+}
+
+enum ClassificationStatus {
+  PENDING
+  VERIFIED
+  EXPIRED
+  REVOKED
+}
+
+enum RequestStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum IntakeChannel {
+  APP
+  WALK_IN
+  STAFF_ASSISTED
+  PHONE
+  OTHER
+}
+
+enum AccountStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  DISABLED
+  CLOSED
+}
+
+enum MfaStatus {
+  NOT_ENROLLED
+  ENROLLED
+  RECOVERY_REQUIRED
+}
+
+enum AccountIdentifierType {
+  EMAIL
+  MOBILE
+}
+
+enum AccountPersonLinkStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+enum OfficialAssignmentStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  ENDED
+  REVOKED
+  EXPIRED
+}
+
+enum AssignmentRoleStatus {
+  ACTIVE
+  SUSPENDED
+  ENDED
+  REVOKED
+  EXPIRED
+}
+
+enum PermissionEffect {
+  ALLOW
+  DENY
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ScopeType {
+  BARANGAY
+  PUROK
+  PROGRAM
+  COMMITTEE
+  MODULE
+  RECORD
+  SHIFT
+}
