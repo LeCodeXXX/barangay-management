@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Barangay Management System - Staff Web
 
-## Getting Started
+Responsive Next.js staff portal for People Data, identity/account administration, scoped official authority, and audit workflows.
 
-First, run the development server:
+## Local setup
+
+1. Copy `.env.example` to `.env.local`.
+2. Set `API_BASE_URL` to the Fastify API origin. Keep it server-only; never use a `NEXT_PUBLIC_` variable for the API origin.
+3. Install and start the app:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The web app runs at `http://localhost:3000` by default. The example configuration expects the API at `http://127.0.0.1:4000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Architecture
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Next.js App Router with a mobile-first staff shell
+- Feature code under `src/features`; route files remain thin
+- Same-origin route handlers act as the browser-facing API boundary
+- Access and refresh tokens remain in `HttpOnly`, `SameSite=Strict` cookies
+- Mutating requests enforce origin/fetch-site checks
+- The backend remains authoritative for authentication, permissions, scope, separation of duties, and validation
+- URL parameters drive supported directory and audit filters
 
-## Learn More
+## Implemented staff areas
 
-To learn more about Next.js, take a look at the following resources:
+- Login, refresh, logout, forced password change, MFA enrollment and disablement
+- People directory, person records, residency, households, masked contacts, classifications, and duplicate merge review
+- Resident-registration intake and queue; resident-update intake and review
+- Classification-definition administration and contextual non-resident assessments
+- Identity-verified staff-account provisioning
+- Account lifecycle, MFA recovery, and session revocation
+- Positions, roles, assignments, scoped access requests, conflict policies, and governance bootstrap
+- Filtered audit history
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Decision screens that cannot show a complete review record are intentionally not exposed. These include resident-registration decisions, identity-verification decisions, registration-linked non-resident decisions, pending assignment approval, and access-change approval/rejection until the API provides the required detail projections.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Verification
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+```

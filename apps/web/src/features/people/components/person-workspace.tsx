@@ -1,0 +1,100 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
+import type { PersonDetail } from "../types";
+import { formatDate, personDisplayName } from "../utils";
+import { ClassificationsPanel } from "./classifications-panel";
+import { ContactsPanel } from "./contacts-panel";
+import { HouseholdPanel } from "./household-panel";
+import {
+  DefinitionList,
+  ErrorState,
+  LoadingState,
+  Notice,
+  PageHeader,
+  Section,
+  StatusBadge,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "./people-ui";
+import { ResidencyPanel } from "./residency-panel";
+import { ResidencyAssessmentsPanel } from "./residency-assessments-panel";
+import { StaffAccountProvisioningPanel } from "./staff-account-provisioning-panel";
+
+export function PersonWorkspace({ personId }: { personId: string }) {
+  const [person, setPerson] = useState<PersonDetail | null>(null);
+  const [error, setError] = useState<PeopleApiError | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError(null);
+    try { setPerson(await peopleApi.getPerson(personId)); }
+    catch (failure) { setError(getPeopleError(failure)); }
+    finally { setLoading(false); }
+  }, [personId]);
+  useEffect(() => { void load(); }, [load]);
+
+  if (loading) return <LoadingState label="Loading person workspace" />;
+  if (error) return <ErrorState error={error} onRetry={() => void load()} />;
+  if (!person) return null;
+
+  const hasSensitiveProjection = person.addresses !== undefined;
+  const activeResident = person.residentProfile?.status === "ACTIVE";
+  return (
+    <div>
+      <PageHeader
+        title={personDisplayName(person)}
+        description={`Person record ${person.id}`}
+        backHref="/people"
+        actions={(
+          <>
+            {person.status === "ACTIVE" ? <Link href={`/people/${person.id}/edit`} className={secondaryButtonClass}>Direct correction</Link> : null}
+            {person.status === "ACTIVE" && !activeResident ? <Link href={`/people/${person.id}/resident-registration`} className={primaryButtonClass}>Register resident</Link> : null}
+            {person.status === "ACTIVE" && activeResident ? <Link href={`/people/${person.id}/resident-update`} className={primaryButtonClass}>Request update</Link> : null}
+          </>
+        )}
+      />
+
+      {person.status === "MERGED" && person.mergedInto ? (
+        <div className="mb-5"><Notice kind="warning" title="Merged alias record">This record is an alias. New work must use <Link className="font-semibold underline" href={`/people/${person.mergedInto.id}`}>{personDisplayName(person.mergedInto)}</Link>.</Notice></div>
+      ) : null}
+      {!hasSensitiveProjection ? (
+        <div className="mb-5"><Notice kind="warning" title="Limited record view">Your current authority allows basic person lookup, but not the sensitive demographic, address, or household projection.</Notice></div>
+      ) : null}
+
+      <Section
+        title="Overview"
+        description="Core person identity and residency status."
+        actions={<div className="flex flex-wrap gap-2"><Link href={`/people/duplicates?sourcePersonId=${person.id}`} className={secondaryButtonClass}>Review as duplicate</Link><Link href={`/audit?subjectPersonId=${person.id}`} className={secondaryButtonClass}>Audit history</Link></div>}
+      >
+        <div className="mb-5 flex flex-wrap gap-2"><StatusBadge status={person.status} />{person.residentProfile ? <StatusBadge status={`RESIDENT_${person.residentProfile.status}`} /> : null}</div>
+        <DefinitionList items={[
+          { label: "Legal first name", value: person.legalFirstName },
+          { label: "Legal middle name", value: person.legalMiddleName },
+          { label: "Legal last name", value: person.legalLastName },
+          { label: "Suffix", value: person.legalSuffix },
+          { label: "Unstructured name", value: person.unstructuredName },
+          { label: "Birth date", value: person.birthDate === undefined ? "Restricted" : formatDate(person.birthDate) },
+          { label: "Sex at birth", value: person.sexAtBirth === undefined ? "Restricted" : person.sexAtBirth?.replaceAll("_", " ") },
+          { label: "Place of birth", value: person.placeOfBirth === undefined ? "Restricted" : person.placeOfBirth },
+          { label: "Civil status", value: person.civilStatus === undefined ? "Restricted" : person.civilStatus },
+          { label: "Citizenship", value: person.citizenship === undefined ? "Restricted" : person.citizenship },
+          { label: "Resident number", value: person.residentProfile?.residentNumber },
+          { label: "Last updated", value: formatDate(person.updatedAt) },
+        ]} />
+      </Section>
+
+      {hasSensitiveProjection ? <ResidencyPanel person={person} onChanged={load} /> : null}
+      <ResidencyAssessmentsPanel
+        personId={person.id}
+        canAssess={person.status === "ACTIVE" && !activeResident}
+      />
+      {person.householdMemberships !== undefined ? <HouseholdPanel person={person} onChanged={load} /> : null}
+      <ContactsPanel personId={person.id} />
+      <ClassificationsPanel personId={person.id} />
+      {person.status === "ACTIVE" ? <StaffAccountProvisioningPanel personId={person.id} /> : null}
+    </div>
+  );
+}
