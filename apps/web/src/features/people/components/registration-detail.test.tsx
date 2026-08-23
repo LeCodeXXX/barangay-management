@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RegistrationDetail as RegistrationRecord } from "../types";
 import { RegistrationDetail } from "./registration-detail";
@@ -68,11 +68,11 @@ describe("RegistrationDetail draft recovery", () => {
     render(<RegistrationDetail requestId={draft.id} />);
     expect(await screen.findByText("Evidence metadata")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Upload evidence", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Upload evidence" }));
     fireEvent.change(screen.getByLabelText("Evidence type"), { target: { value: "Barangay certification" } });
     const file = new File(["evidence"], "evidence.pdf", { type: "application/pdf" });
     fireEvent.change(screen.getByLabelText("PDF, JPEG, or PNG"), { target: { files: [file] } });
-    fireEvent.submit(screen.getByRole("button", { name: "Upload evidence" }).closest("form")!);
+    fireEvent.submit(within(screen.getByRole("dialog")).getByRole("button", { name: "Upload evidence" }).closest("form")!);
 
     await waitFor(() => expect(api.uploadRegistrationEvidence).toHaveBeenCalledWith(draft.id, expect.any(FormData)));
     fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));

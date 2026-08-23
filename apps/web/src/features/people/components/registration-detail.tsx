@@ -13,11 +13,13 @@ import {
   LoadingState,
   Notice,
   PageHeader,
+  Section,
   StatusBadge,
   dangerButtonClass,
   inputClass,
   labelClass,
   primaryButtonClass,
+  secondaryButtonClass,
 } from "./people-ui";
 
 export function RegistrationDetail({ requestId }: { requestId: string }) {
@@ -110,9 +112,17 @@ export function RegistrationDetail({ requestId }: { requestId: string }) {
       {error?.code === "SEPARATION_OF_DUTIES" ? <div className="mb-4"><Notice kind="warning">A different authorized staff member must review a registration submitted by you.</Notice></div> : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
-        <section className="rounded-lg border border-slate-200 p-4 sm:p-5">
-          <h2 className="text-lg font-semibold text-slate-950">Applicant and proposed residency</h2>
-          <div className="mt-4"><DefinitionList items={[
+        <Section
+          title="Overview"
+          description="Applicant identity and proposed residency details."
+          featured
+          actions={<Link className={secondaryButtonClass} href={`/people/${record.applicantPerson.id}`}>Open person</Link>}
+        >
+          <div className="mb-5 flex flex-wrap gap-2">
+            <StatusBadge status={record.applicantPerson.status} />
+            {record.applicantPerson.residentProfile ? <StatusBadge status={`RESIDENT_${record.applicantPerson.residentProfile.status}`} /> : <span className="text-sm text-slate-500">Non-resident</span>}
+          </div>
+          <DefinitionList highlighted items={[
             { label: "Applicant", value: <Link className="font-semibold text-emerald-700 hover:underline" href={`/people/${record.applicantPerson.id}`}>{personDisplayName(record.applicantPerson)}</Link> },
             { label: "Birth date", value: formatDate(record.applicantPerson.birthDate) },
             { label: "Sex at birth", value: record.applicantPerson.sexAtBirth ? humanize(record.applicantPerson.sexAtBirth) : null },
@@ -122,8 +132,8 @@ export function RegistrationDetail({ requestId }: { requestId: string }) {
             { label: "Household relationship", value: record.proposedHouseholdRelationship ? humanize(record.proposedHouseholdRelationship) : null },
             { label: "Linked account", value: record.account?.id },
             { label: "Account readiness", value: record.account ? `${humanize(record.account.status)} · identity ${humanize(record.account.identityStatus)}` : "No account attached" },
-          ]} /></div>
-        </section>
+          ]} />
+        </Section>
         <aside className="rounded-lg border border-slate-200 p-4">
           <h2 className="font-semibold text-slate-950">Request history</h2>
           <dl className="mt-3 space-y-3 text-sm">
@@ -163,7 +173,7 @@ export function RegistrationDetail({ requestId }: { requestId: string }) {
 
 function EvidenceUpload({ busy, onSubmit }: { busy: boolean; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
   return (
-    <ActionPanel summary="Upload evidence">
+    <ActionPanel summary="Upload evidence" modal>
       <form className="grid min-w-64 gap-3" onSubmit={(event) => void onSubmit(event)}>
         <label><span className={labelClass}>Evidence type</span><input className={inputClass} name="evidenceType" minLength={2} maxLength={80} required /></label>
         <label><span className={labelClass}>Issuing authority</span><input className={inputClass} name="issuingAuthority" maxLength={120} /></label>
