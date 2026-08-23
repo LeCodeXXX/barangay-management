@@ -17,10 +17,10 @@ export function AccessControlHome() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {sections.map((section) => (
           <Link key={section.href} href={section.href} className="group rounded-xl outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2">
-            <Panel className="h-full p-5 transition group-hover:border-emerald-300 group-hover:bg-emerald-50/30">
-              <h2 className="font-semibold text-slate-950">{section.title}</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-600">{section.description}</p>
-              <span className="mt-4 inline-block text-sm font-medium text-emerald-700">Open section →</span>
+            <Panel className="h-full p-5 transition-colors group-hover:border-green-950 group-hover:bg-green-900">
+              <h2 className="font-semibold text-slate-950 group-hover:text-white">{section.title}</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600 group-hover:text-green-50">{section.description}</p>
+              <span className="mt-4 inline-block text-sm font-medium text-emerald-700 group-hover:text-white">Open section →</span>
             </Panel>
           </Link>
         ))}
@@ -31,4 +31,3 @@ export function AccessControlHome() {
     </div>
   );
 }
-

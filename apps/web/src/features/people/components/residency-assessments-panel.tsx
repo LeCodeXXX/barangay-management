@@ -76,6 +76,16 @@ export function ResidencyAssessmentsPanel({ personId, canAssess }: { personId: s
     >
       {message ? <div className="mb-4"><Notice kind="success">{message}</Notice></div> : null}
       {error ? <div className="mb-4"><ErrorState error={error} onRetry={error.status === 403 ? undefined : () => void load()} compact /></div> : null}
+      {!error && canAssess ? (
+        <div className="mb-5"><ActionPanel summary="Record a non-resident assessment">
+          <form className="grid gap-4 sm:grid-cols-2" onSubmit={submitAssessment}>
+            <label><span className={labelClass}>Result</span><select className={inputClass} name="result" defaultValue="INSUFFICIENT_EVIDENCE" required><option value="INSUFFICIENT_EVIDENCE">Insufficient evidence</option><option value="CONFIRMED_NON_RESIDENT">Confirmed non-resident</option></select></label>
+            <label><span className={labelClass}>Reason code</span><input className={inputClass} name="reasonCode" minLength={2} maxLength={80} required /></label>
+            <label className="sm:col-span-2"><span className={labelClass}>Notes (optional)</span><textarea className={inputClass} name="notes" maxLength={1000} rows={3} /></label>
+            <div className="sm:col-span-2"><button className={primaryButtonClass} disabled={busy}>Record assessment</button></div>
+          </form>
+        </ActionPanel></div>
+      ) : null}
       {loading ? <LoadingState label="Loading residency assessments" /> : null}
       {!loading && !error && assessments.length === 0 ? <EmptyState title="No residency assessments" description="No formal non-resident finding has been recorded for this person." /> : null}
       {!loading && !error && assessments.length > 0 ? (
@@ -96,30 +106,6 @@ export function ResidencyAssessmentsPanel({ personId, canAssess }: { personId: s
         </ul>
       ) : null}
 
-      {!error && canAssess ? (
-        <ActionPanel summary="Record a non-resident assessment">
-          <form className="grid gap-4 sm:grid-cols-2" onSubmit={submitAssessment}>
-            <label>
-              <span className={labelClass}>Result</span>
-              <select className={inputClass} name="result" defaultValue="INSUFFICIENT_EVIDENCE" required>
-                <option value="INSUFFICIENT_EVIDENCE">Insufficient evidence</option>
-                <option value="CONFIRMED_NON_RESIDENT">Confirmed non-resident</option>
-              </select>
-            </label>
-            <label>
-              <span className={labelClass}>Reason code</span>
-              <input className={inputClass} name="reasonCode" minLength={2} maxLength={80} required />
-            </label>
-            <label className="sm:col-span-2">
-              <span className={labelClass}>Notes (optional)</span>
-              <textarea className={inputClass} name="notes" maxLength={1000} rows={3} />
-            </label>
-            <div className="sm:col-span-2">
-              <button className={primaryButtonClass} disabled={busy}>Record assessment</button>
-            </div>
-          </form>
-        </ActionPanel>
-      ) : null}
       {!error && !canAssess ? <Notice kind="info">New non-resident findings can only be recorded for an active person who is not currently an active resident.</Notice> : null}
     </Section>
   );

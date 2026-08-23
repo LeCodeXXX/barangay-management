@@ -80,6 +80,7 @@ export function ContactsPanel({ personId }: { personId: string }) {
     >
       {message ? <div className="mb-4"><Notice kind="success">{message}</Notice></div> : null}
       {error ? <div className="mb-4"><ErrorState error={error} onRetry={error.status === 403 ? undefined : () => void load()} compact /></div> : null}
+      {error?.status === 403 ? null : <div className="mb-5"><ActionPanel summary="Add a contact"><form className="grid gap-4 sm:grid-cols-2" onSubmit={create}><label><span className={labelClass}>Contact type</span><select className={inputClass} name="type" required><option value="MOBILE">Mobile</option><option value="EMAIL">Email</option><option value="LANDLINE">Landline</option></select></label><label><span className={labelClass}>Contact value</span><input className={inputClass} name="value" minLength={5} maxLength={320} autoComplete="off" required /></label><label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2"><input type="checkbox" name="isPrimary" /> Make this the primary contact of its type</label><div className="sm:col-span-2"><button className={primaryButtonClass} disabled={submitting}>{submitting ? "Saving…" : "Add contact"}</button></div></form></ActionPanel></div>}
       {loading ? <LoadingState label="Loading contacts" /> : null}
       {!loading && !error && items.length === 0 ? <EmptyState title="No contacts recorded" description="Add a mobile number, email address, or landline below." /> : null}
       {!loading && items.length ? (
@@ -92,7 +93,7 @@ export function ContactsPanel({ personId }: { personId: string }) {
                   <p className="mt-1 text-xs text-slate-500">{contact.isPrimary ? "Primary · " : ""}{contact.verifiedAt ? `Verified ${formatDateTime(contact.verifiedAt)}` : "Not verified"}{contact.validTo ? ` · Ended ${formatDateTime(contact.validTo)}` : ""}</p>
                 </div>
                 {!contact.validTo ? (
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1">
                     {!contact.verifiedAt ? <ContactAction summary="Verify" action="verify" contact={contact} busy={submitting} onSubmit={act} /> : null}
                     {!contact.isPrimary ? <ContactAction summary="Make primary" action="make-primary" contact={contact} busy={submitting} onSubmit={act} /> : null}
                     <ContactAction summary="Replace" action="replace" contact={contact} busy={submitting} onSubmit={act} />
@@ -104,16 +105,6 @@ export function ContactsPanel({ personId }: { personId: string }) {
           ))}
         </ul>
       ) : null}
-      {error?.status === 403 ? null : (
-        <ActionPanel summary="Add a contact">
-          <form className="grid gap-4 sm:grid-cols-2" onSubmit={create}>
-            <label><span className={labelClass}>Contact type</span><select className={inputClass} name="type" required><option value="MOBILE">Mobile</option><option value="EMAIL">Email</option><option value="LANDLINE">Landline</option></select></label>
-            <label><span className={labelClass}>Contact value</span><input className={inputClass} name="value" minLength={5} maxLength={320} autoComplete="off" required /></label>
-            <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2"><input type="checkbox" name="isPrimary" /> Make this the primary contact of its type</label>
-            <div className="sm:col-span-2"><button className={primaryButtonClass} disabled={submitting}>{submitting ? "Saving…" : "Add contact"}</button></div>
-          </form>
-        </ActionPanel>
-      )}
     </Section>
   );
 }

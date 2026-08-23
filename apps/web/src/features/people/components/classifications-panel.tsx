@@ -97,6 +97,7 @@ export function ClassificationsPanel({ personId }: { personId: string }) {
     >
       {message ? <div className="mb-4"><Notice kind="success">{message}</Notice></div> : null}
       {error ? <div className="mb-4"><ErrorState error={error} onRetry={error.status === 403 ? undefined : () => void load()} compact /></div> : null}
+      {error?.status === 403 ? null : definitions.length ? <div className="mb-5"><ActionPanel summary="Assign a classification"><form className="grid gap-4 sm:grid-cols-3" onSubmit={assign}><label className="sm:col-span-3"><span className={labelClass}>Classification</span><select className={inputClass} name="classificationId" required><option value="">Select definition</option>{definitions.map((definition) => <option key={definition.id} value={definition.id}>{definition.name} ({definition.code})</option>)}</select></label><label><span className={labelClass}>Valid from</span><input className={inputClass} name="validFrom" type="date" max={todayDateInput()} defaultValue={todayDateInput()} required /></label><label><span className={labelClass}>Valid until (optional)</span><input className={inputClass} name="validUntil" type="date" /></label><div className="flex items-end"><button className={primaryButtonClass} disabled={busy}>Assign pending</button></div></form></ActionPanel></div> : null}
       {loading ? <LoadingState label="Loading classifications" /> : null}
       {!loading && !error && items.length === 0 ? <EmptyState title="No classifications" description="There are no current classification assignments for this resident." /> : null}
       {!loading && items.length ? (
@@ -110,7 +111,7 @@ export function ClassificationsPanel({ personId }: { personId: string }) {
                   <p className="mt-1 text-xs text-slate-500">{item.classification.requiresEvidence ? "Evidence required" : "Evidence not required"} · {item.evidence.length} evidence record(s)</p>
                 </div>
                 {(item.status === "PENDING" || item.status === "VERIFIED") ? (
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1">
                     {item.status === "PENDING" ? <EvidenceUpload item={item} busy={busy} onSubmit={upload} /> : null}
                     {item.status === "PENDING" ? <ReasonAction summary="Verify" item={item} action="verify" busy={busy} onSubmit={action} /> : null}
                     <ReasonAction summary="Revoke" item={item} action="revoke" busy={busy} onSubmit={action} danger />
@@ -128,16 +129,7 @@ export function ClassificationsPanel({ personId }: { personId: string }) {
           ))}
         </ul>
       ) : null}
-      {error?.status === 403 ? null : definitions.length ? (
-        <ActionPanel summary="Assign a classification">
-          <form className="grid gap-4 sm:grid-cols-3" onSubmit={assign}>
-            <label className="sm:col-span-3"><span className={labelClass}>Classification</span><select className={inputClass} name="classificationId" required><option value="">Select definition</option>{definitions.map((definition) => <option key={definition.id} value={definition.id}>{definition.name} ({definition.code})</option>)}</select></label>
-            <label><span className={labelClass}>Valid from</span><input className={inputClass} name="validFrom" type="date" max={todayDateInput()} defaultValue={todayDateInput()} required /></label>
-            <label><span className={labelClass}>Valid until (optional)</span><input className={inputClass} name="validUntil" type="date" /></label>
-            <div className="flex items-end"><button className={primaryButtonClass} disabled={busy}>Assign pending</button></div>
-          </form>
-        </ActionPanel>
-      ) : !loading && !error ? (
+      {!loading && !error && !definitions.length ? (
         <Notice kind="warning">No active classification definitions are available. Create one in the classification catalog before assigning it to a person.</Notice>
       ) : null}
     </Section>

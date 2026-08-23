@@ -71,6 +71,7 @@ export function PersonIdentityPanel({ personId }: { personId: string }) {
     >
       {createdId ? <div className="mb-4"><Notice kind="success">Verification case created. <Link className="font-semibold underline" href={`/identity/verifications/${createdId}`}>Open the case and add evidence.</Link></Notice></div> : null}
       {error ? <div className="mb-4"><ErrorState error={error} onRetry={error.status === 403 ? undefined : () => void load()} compact /></div> : null}
+      {error?.status === 403 ? null : <div className="mb-5"><ActionPanel summary="Open an identity-verification case"><form className="grid max-w-3xl gap-4 sm:grid-cols-2" onSubmit={create}><label><span className={labelClass}>Purpose</span><select className={inputClass} name="purpose" defaultValue="GENERAL_IDENTITY" required><option value="GENERAL_IDENTITY">General identity / staff onboarding</option><option value="OFFICIAL_ASSIGNMENT">Official assignment</option><option value="ACCOUNT_LINK">Account-link recovery</option></select></label><label><span className={labelClass}>Verification method</span><input className={inputClass} name="verificationMethod" minLength={3} maxLength={80} required placeholder="In-person document review" /></label><label className="sm:col-span-2"><span className={labelClass}>Account ID (only when verifying an existing account)</span><input className={inputClass} name="accountId" pattern="[0-9a-fA-F-]{36}" placeholder="Leave blank for staff onboarding before account creation" /></label><div className="sm:col-span-2"><button className={primaryButtonClass} disabled={busy}>{busy ? "Creating…" : "Create verification case"}</button></div></form></ActionPanel></div>}
       {loading ? <LoadingState label="Loading identity cases" /> : null}
       {!loading && !error && items.length === 0 ? <EmptyState title="No identity verification" description="Open a case before creating staff access for this person." /> : null}
       {!loading && items.length ? (
@@ -86,16 +87,6 @@ export function PersonIdentityPanel({ personId }: { personId: string }) {
           ))}
         </ul>
       ) : null}
-      {error?.status === 403 ? null : (
-        <ActionPanel summary="Open an identity-verification case">
-          <form className="grid max-w-3xl gap-4 sm:grid-cols-2" onSubmit={create}>
-            <label><span className={labelClass}>Purpose</span><select className={inputClass} name="purpose" defaultValue="GENERAL_IDENTITY" required><option value="GENERAL_IDENTITY">General identity / staff onboarding</option><option value="OFFICIAL_ASSIGNMENT">Official assignment</option><option value="ACCOUNT_LINK">Account-link recovery</option></select></label>
-            <label><span className={labelClass}>Verification method</span><input className={inputClass} name="verificationMethod" minLength={3} maxLength={80} required placeholder="In-person document review" /></label>
-            <label className="sm:col-span-2"><span className={labelClass}>Account ID (only when verifying an existing account)</span><input className={inputClass} name="accountId" pattern="[0-9a-fA-F-]{36}" placeholder="Leave blank for staff onboarding before account creation" /></label>
-            <div className="sm:col-span-2"><button className={primaryButtonClass} disabled={busy}>{busy ? "Creating…" : "Create verification case"}</button></div>
-          </form>
-        </ActionPanel>
-      )}
     </Section>
   );
 }

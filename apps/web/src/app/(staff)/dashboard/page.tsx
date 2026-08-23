@@ -10,7 +10,7 @@ const workflowGroups = [
       { label: "Review resident updates", href: "/people/resident-updates", detail: "Compare and decide formal correction requests." },
       { label: "Review possible duplicates", href: "/people/duplicates", detail: "Inspect records before a controlled merge." },
       { label: "View registration queue", href: "/people/registrations", detail: "Monitor staff-assisted resident registrations." },
-      { label: "Classification definitions", href: "/people/classifications", detail: "Maintain the controlled resident classification catalog." },
+      { label: "Resident categories", href: "/people/classifications", detail: "Maintain the resident category catalog." },
     ],
   },
   {

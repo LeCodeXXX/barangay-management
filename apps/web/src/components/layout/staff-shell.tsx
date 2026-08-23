@@ -27,14 +27,14 @@ const navigation: Array<{ label: string; items: NavigationItem[] }> = [
       { label: "Registration requests", href: "/people/registrations" },
       { label: "Resident updates", href: "/people/resident-updates" },
       { label: "Identity verification", href: "/identity/verifications" },
-      { label: "Classification definitions", href: "/people/classifications" },
+      { label: "Resident categories", href: "/people/classifications" },
       { label: "Duplicate review", href: "/people/duplicates" },
     ],
   },
   {
     label: "Administration",
     items: [
-      { label: "Accounts", href: "/accounts" },
+      { label: "Staff accounts", href: "/accounts" },
       { label: "Access control", href: "/access-control" },
       { label: "Audit log", href: "/audit" },
     ],
@@ -52,7 +52,7 @@ function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate?: (
   );
 
   return (
-    <nav aria-label="Staff navigation" className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
+    <nav aria-label="Staff navigation" className="sidebar-scrollbar min-h-0 flex-1 overflow-y-auto px-3 py-5">
       {navigation.map((group) => (
         <NavigationGroup
           key={group.label}
@@ -112,7 +112,7 @@ export function StaffShell({ children, accountActions }: { children: React.React
     <div className="min-h-screen bg-slate-50 lg:pl-[248px]">
       <aside className="fixed inset-y-0 left-0 z-40 hidden h-screen w-[248px] flex-col bg-green-900 text-white lg:flex">
         <Brand />
-        <Navigation key={pathname} pathname={pathname} />
+        <Navigation pathname={pathname} />
         <div className="border-t border-green-800 p-3">
           {renderedAccountActions}
         </div>
@@ -123,7 +123,7 @@ export function StaffShell({ children, accountActions }: { children: React.React
           <button className="absolute inset-0 bg-slate-950/40" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
           <aside className="relative flex h-full w-[min(82vw,280px)] flex-col bg-green-900 text-white shadow-xl">
             <Brand />
-            <Navigation key={pathname} pathname={pathname} onNavigate={() => setMobileOpen(false)} />
+            <Navigation pathname={pathname} onNavigate={() => setMobileOpen(false)} />
             <div className="border-t border-green-800 p-3">
               {renderedAccountActions}
             </div>

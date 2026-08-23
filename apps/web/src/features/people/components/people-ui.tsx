@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useState } from "react";
+import { Ban, ClipboardCheck, FilePlus2, Pencil, Plus, Power, RefreshCw, ShieldCheck, Star, UserCheck, UserCog, X } from "lucide-react";
 import { humanize } from "../utils";
 
 export const inputClass =
@@ -13,6 +15,28 @@ export const secondaryButtonClass =
   "inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 export const dangerButtonClass =
   "inline-flex min-h-10 items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
+
+const modalActionSummaries = new Set([
+  "Record a non-resident assessment", "Add a contact", "Verify", "Make primary", "Replace", "Invalidate",
+  "Assign a classification", "Add evidence", "Revoke", "Open an identity-verification case", "Provision a staff account",
+  "Add a classification definition", "Edit definition", "Reactivate", "Deactivate",
+]);
+
+function ActionIcon({ summary }: { summary: string }) {
+  const iconClass = "mr-2 size-4";
+  if (summary === "Add a contact" || summary === "Assign a classification") return <Plus aria-hidden="true" className={iconClass} />;
+  if (summary === "Verify" || summary === "Open an identity-verification case") return <ShieldCheck aria-hidden="true" className={iconClass} />;
+  if (summary === "Make primary") return <Star aria-hidden="true" className={iconClass} />;
+  if (summary === "Replace") return <RefreshCw aria-hidden="true" className={iconClass} />;
+  if (summary === "Invalidate" || summary === "Revoke") return <Ban aria-hidden="true" className={iconClass} />;
+  if (summary === "Add evidence") return <FilePlus2 aria-hidden="true" className={iconClass} />;
+  if (summary === "Provision a staff account") return <UserCog aria-hidden="true" className={iconClass} />;
+  if (summary === "Record a non-resident assessment") return <ClipboardCheck aria-hidden="true" className={iconClass} />;
+  if (summary === "Edit definition") return <Pencil aria-hidden="true" className={iconClass} />;
+  if (summary === "Reactivate" || summary === "Deactivate") return <Power aria-hidden="true" className={iconClass} />;
+  if (summary === "Add a classification definition") return <Plus aria-hidden="true" className={iconClass} />;
+  return <UserCheck aria-hidden="true" className={iconClass} />;
+}
 
 export function PageHeader({
   title,
@@ -43,14 +67,15 @@ export function PageHeader({
   );
 }
 
-export function Section({ title, description, actions, children }: {
+export function Section({ title, description, actions, children, featured = false }: {
   title: string;
   description?: string;
   actions?: ReactNode;
   children: ReactNode;
+  featured?: boolean;
 }) {
   return (
-    <section className="border-t border-slate-200 py-5 first:border-t-0 first:pt-0">
+    <section className={featured ? "relative mb-7 rounded-md border-2 border-slate-200 bg-white px-5 pb-6 pt-6" : "border-t-2 border-slate-200 py-7 first:border-t-0 first:pt-0"}>
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-lg font-semibold text-slate-950">{title}</h2>
@@ -136,20 +161,36 @@ export function Pagination({ page, pageSize, total, onPageChange }: { page: numb
   );
 }
 
-export function DefinitionList({ items }: { items: Array<{ label: string; value?: ReactNode }> }) {
+export function DefinitionList({ items, highlighted = false, className = "" }: { items: Array<{ label: string; value?: ReactNode }>; highlighted?: boolean; className?: string }) {
   return (
-    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+    <dl className={`grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 ${className}`}>
       {items.map((item) => (
-        <div key={item.label} className="min-w-0">
-          <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{item.label}</dt>
-          <dd className="mt-1 break-words text-sm text-slate-900">{item.value ?? "Not recorded"}</dd>
+        <div key={item.label} className={highlighted ? "relative mt-2 min-w-0 border border-slate-200 bg-white px-3 pb-3 pt-4" : "min-w-0 rounded-md border border-slate-200 bg-white px-3 py-2.5"}>
+          <dt className={highlighted ? "absolute -top-2 left-2 bg-white px-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500" : "text-[11px] font-semibold uppercase tracking-wide text-slate-500"}>{item.label}</dt>
+          <dd className="break-words text-base font-semibold text-slate-950">{item.value ?? "Not recorded"}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
-export function ActionPanel({ summary, children, danger = false }: { summary: string; children: ReactNode; danger?: boolean }) {
+export function ActionPanel({ summary, children, danger = false, modal = false }: { summary: string; children: ReactNode; danger?: boolean; modal?: boolean }) {
+  const [open, setOpen] = useState(false);
+  if (modal || modalActionSummaries.has(summary)) {
+    return (
+      <>
+        <button type="button" className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-md border px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 ${danger ? "border-red-200 bg-red-50 text-red-800 hover:bg-red-100" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`} onClick={() => setOpen(true)}><ActionIcon summary={summary} />{summary}</button>
+        {open ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+            <div className="modal-scrollbar max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-label={summary}>
+              <div className="mb-4 flex items-start justify-between gap-4 border-b border-slate-200 pb-3"><h3 className="text-lg font-semibold text-slate-950">{summary}</h3><button type="button" className="grid size-9 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Close dialog" onClick={() => setOpen(false)}><X aria-hidden="true" className="size-5" /></button></div>
+              {children}
+            </div>
+          </div>
+        ) : null}
+      </>
+    );
+  }
   return (
     <details className={`rounded-lg border ${danger ? "border-red-200 bg-red-50/40" : "border-slate-200 bg-slate-50/60"}`}>
       <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500">

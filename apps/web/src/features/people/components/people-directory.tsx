@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { Copy, Eye, Plus, Search, X } from "lucide-react";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { PaginatedResponse, PersonSummary } from "../types";
 import { formatDate, personDisplayName } from "../utils";
@@ -53,8 +54,8 @@ export function PeopleDirectory({ initialQuery, initialPage }: { initialQuery: s
         description="Search resident and non-resident person records. Sensitive fields are shown only when your assigned authority permits them."
         actions={(
           <>
-            <Link href="/people/duplicates" className={secondaryButtonClass}>Review duplicates</Link>
-            <Link href="/people/new" className={primaryButtonClass}>Add person</Link>
+            <Link href="/people/duplicates" className={secondaryButtonClass}><Copy aria-hidden="true" className="mr-2 size-4" />Review duplicates</Link>
+            <Link href="/people/new" className={primaryButtonClass}><Plus aria-hidden="true" className="mr-2 size-4" />Add person</Link>
           </>
         )}
       />
@@ -75,9 +76,9 @@ export function PeopleDirectory({ initialQuery, initialPage }: { initialQuery: s
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search by name"
         />
-        <button type="submit" className={primaryButtonClass}>Search</button>
+        <button type="submit" className={primaryButtonClass}><Search aria-hidden="true" className="mr-2 size-4" />Search</button>
         {initialQuery ? (
-          <button type="button" className={secondaryButtonClass} onClick={() => { setQuery(""); navigate("", 1); }}>Clear</button>
+          <button type="button" className={secondaryButtonClass} onClick={() => { setQuery(""); navigate("", 1); }}><X aria-hidden="true" className="mr-2 size-4" />Clear</button>
         ) : null}
       </form>
 
@@ -99,7 +100,7 @@ export function PeopleDirectory({ initialQuery, initialPage }: { initialQuery: s
             <ul className="divide-y divide-slate-200">
               {data.items.map((person) => (
                 <li key={person.id}>
-                  <Link href={`/people/${person.id}`} className="grid gap-3 px-4 py-4 hover:bg-slate-50 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center">
+                  <Link href={`/people/${person.id}`} className="people-directory-row grid gap-3 px-4 py-4 hover:bg-slate-50 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center">
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-slate-950">{personDisplayName(person)}</p>
                       <p className="mt-1 truncate text-xs text-slate-500">Record {person.id}</p>
@@ -109,6 +110,7 @@ export function PeopleDirectory({ initialQuery, initialPage }: { initialQuery: s
                       {person.residentProfile ? <StatusBadge status={`RESIDENT_${person.residentProfile.status}`} /> : <span className="text-sm text-slate-500">Non-resident</span>}
                     </div>
                     <p className="text-sm text-slate-600"><span className="md:hidden">Updated </span>{formatDate(person.updatedAt)}</p>
+                    <span className="hidden items-center justify-end gap-1 text-sm font-semibold text-emerald-700 md:flex">View details <Eye aria-hidden="true" className="size-4" /></span>
                     <span aria-hidden className="hidden text-emerald-700 md:inline">→</span>
                   </Link>
                 </li>
@@ -121,4 +123,3 @@ export function PeopleDirectory({ initialQuery, initialPage }: { initialQuery: s
     </div>
   );
 }
-

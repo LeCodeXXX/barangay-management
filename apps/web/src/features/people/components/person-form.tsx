@@ -114,7 +114,7 @@ function PersonFormContent({ mode, person }: { mode: "create" | "edit"; person?:
           </Notice>
         </div>
       ) : null}
-      <form className="mt-5 max-w-4xl space-y-6" onSubmit={submit}>
+      <form className="mx-auto mt-5 w-full max-w-5xl space-y-6" onSubmit={submit}>
         <fieldset className="rounded-lg border border-slate-200 p-4 sm:p-5">
           <legend className="px-2 font-semibold text-slate-950">Name</legend>
           <p className="mb-4 text-sm text-slate-600">Use legal fields when available. Use an unstructured name for incomplete or historical intake only.</p>

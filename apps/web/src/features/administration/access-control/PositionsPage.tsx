@@ -74,7 +74,7 @@ export function PositionsPage() {
         action={<button type="button" className={primaryButtonClassName} onClick={() => setShowCreate((current) => !current)}>{showCreate ? "Close form" : "Create position"}</button>}
       />
       {notice ? <SuccessMessage>{notice}</SuccessMessage> : null}
-      {showCreate ? <CreatePositionForm onCreated={async () => { setShowCreate(false); setNotice("Position created."); await load(); }} /> : null}
+      {showCreate ? <div className="fixed inset-0 z-50 flex min-h-screen items-center justify-center bg-slate-950/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false); }}><div className="modal-scrollbar max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7" role="dialog" aria-modal="true" aria-label="Create position"><CreatePositionForm onCreated={async () => { setShowCreate(false); setNotice("Position created."); await load(); }} /></div></div> : null}
       {error ? <ErrorMessage error={error} /> : null}
       {loading ? <Panel><LoadingState label="Loading positions…" /></Panel> : null}
       {!loading && positions.length === 0 ? <Panel><EmptyState title="No positions found" description="Create a position before preparing official assignments." /></Panel> : null}

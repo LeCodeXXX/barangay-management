@@ -112,7 +112,7 @@ export function ResidentUpdateForm({ personId }: { personId: string }) {
       {message ? <div className="mt-4"><Notice kind="success">{message}</Notice></div> : null}
       {error ? <div className="mt-4"><ErrorState error={error} compact /></div> : null}
       {!requestId ? (
-        <form className="mt-5 max-w-5xl space-y-5" onSubmit={create}>
+        <form className="mx-auto mt-5 w-full max-w-5xl space-y-5" onSubmit={create}>
           <fieldset className="rounded-lg border border-slate-200 p-4">
             <legend className="px-2 font-semibold text-slate-950">Correction areas</legend>
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700">
@@ -131,7 +131,7 @@ export function ResidentUpdateForm({ personId }: { personId: string }) {
           <div className="flex gap-2"><button className={primaryButtonClass} disabled={busy}>{busy ? "Submitting…" : "Submit update request"}</button><Link href={`/people/${person.id}`} className={secondaryButtonClass}>Cancel</Link></div>
         </form>
       ) : (
-        <div className="mt-5 max-w-3xl space-y-4 rounded-lg border border-slate-200 p-4 sm:p-5">
+        <div className="mx-auto mt-5 w-full max-w-5xl space-y-4 rounded-lg border border-slate-200 p-4 sm:p-5">
           <p className="break-all text-sm text-slate-600">Request ID: {requestId}</p>
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={uploadEvidence}>
             <label><span className={labelClass}>Evidence type</span><input className={inputClass} name="evidenceType" minLength={2} maxLength={80} required /></label>

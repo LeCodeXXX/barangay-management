@@ -54,7 +54,9 @@ export function ResidentRegistrationWizard({ personId }: { personId: string }) {
 
   function saveAddress(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setDraft((current) => ({ ...current, proposedAddress: addressFromForm(new FormData(event.currentTarget), "registration") }));
+    const form = event.currentTarget;
+    const proposedAddress = addressFromForm(new FormData(form), "registration");
+    setDraft((current) => ({ ...current, proposedAddress }));
     setStep(3);
   }
 
@@ -87,10 +89,11 @@ export function ResidentRegistrationWizard({ personId }: { personId: string }) {
 
   async function uploadEvidence(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     setBusy(true); setError(null); setMessage("");
     try {
-      await peopleApi.uploadRegistrationEvidence(requestId, new FormData(event.currentTarget));
-      event.currentTarget.reset();
+      await peopleApi.uploadRegistrationEvidence(requestId, new FormData(form));
+      form.reset();
       setUploadedEvidence((count) => count + 1);
       setMessage("Evidence uploaded successfully. Only safe file metadata is retained in this screen.");
     } catch (failure) { setError(getPeopleError(failure)); }
@@ -123,7 +126,7 @@ export function ResidentRegistrationWizard({ personId }: { personId: string }) {
       {message ? <div className="mb-4"><Notice kind={submitted ? "success" : "info"}>{message}</Notice></div> : null}
       {error ? <div className="mb-4"><ErrorState error={error} compact /></div> : null}
 
-      <div className="max-w-4xl rounded-lg border border-slate-200 p-4 sm:p-6">
+      <div className="mx-auto w-full max-w-5xl rounded-lg border border-slate-200 p-4 sm:p-6 lg:p-8">
         {step === 1 ? (
           <form className="space-y-5" onSubmit={saveIntake}>
             <div><h2 className="text-lg font-semibold text-slate-950">Confirm intake channel</h2><p className="mt-1 text-sm text-slate-600">This staff interface never records the citizen-app channel.</p></div>

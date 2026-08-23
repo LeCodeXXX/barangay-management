@@ -40,6 +40,11 @@ button, a, input, select, textarea {
   outline-offset: 2px;
 }
 button:not(:disabled), a[href] { cursor: pointer; }
+.sidebar-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.sidebar-scrollbar::-webkit-scrollbar { display: none; }
+.modal-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.modal-scrollbar::-webkit-scrollbar { display: none; }
+.people-directory-row > span[aria-hidden] { display: none; }
 ::selection { background: #bfe5ca; color: #12311e; }
 
 @media (prefers-reduced-motion: reduce) {

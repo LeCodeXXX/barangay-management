@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { ClipboardCheck, FilePenLine, History, UserPlus, UserRoundPlus } from "lucide-react";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { PersonDetail } from "../types";
 import { formatDate, personDisplayName } from "../utils";
@@ -51,9 +52,9 @@ export function PersonWorkspace({ personId }: { personId: string }) {
         backHref="/people"
         actions={(
           <>
-            {person.status === "ACTIVE" ? <Link href={`/people/${person.id}/edit`} className={secondaryButtonClass}>Direct correction</Link> : null}
-            {person.status === "ACTIVE" && !activeResident ? <Link href={`/people/${person.id}/resident-registration`} className={primaryButtonClass}>Register resident</Link> : null}
-            {person.status === "ACTIVE" && activeResident ? <Link href={`/people/${person.id}/resident-update`} className={primaryButtonClass}>Request update</Link> : null}
+            {person.status === "ACTIVE" ? <Link href={`/people/${person.id}/edit`} className={secondaryButtonClass}><FilePenLine aria-hidden="true" className="mr-2 size-4" />Direct correction</Link> : null}
+            {person.status === "ACTIVE" && !activeResident ? <Link href={`/people/${person.id}/resident-registration`} className={primaryButtonClass}><UserPlus aria-hidden="true" className="mr-2 size-4" />Register resident</Link> : null}
+            {person.status === "ACTIVE" && activeResident ? <Link href={`/people/${person.id}/resident-update`} className={primaryButtonClass}><UserRoundPlus aria-hidden="true" className="mr-2 size-4" />Request update</Link> : null}
           </>
         )}
       />
@@ -68,10 +69,11 @@ export function PersonWorkspace({ personId }: { personId: string }) {
       <Section
         title="Overview"
         description="Core person identity and residency status."
-        actions={<div className="flex flex-wrap gap-2"><Link href={`/people/duplicates?sourcePersonId=${person.id}`} className={secondaryButtonClass}>Review as duplicate</Link><Link href={`/audit?subjectPersonId=${person.id}`} className={secondaryButtonClass}>Audit history</Link></div>}
+        featured
+        actions={<div className="flex flex-wrap gap-2"><Link href={`/people/duplicates?sourcePersonId=${person.id}`} className={secondaryButtonClass}><ClipboardCheck aria-hidden="true" className="mr-2 size-4" />Review as duplicate</Link><Link href={`/audit?subjectPersonId=${person.id}`} className={secondaryButtonClass}><History aria-hidden="true" className="mr-2 size-4" />Audit history</Link></div>}
       >
         <div className="mb-5 flex flex-wrap gap-2"><StatusBadge status={person.status} />{person.residentProfile ? <StatusBadge status={`RESIDENT_${person.residentProfile.status}`} /> : null}</div>
-        <DefinitionList items={[
+        <DefinitionList highlighted items={[
           { label: "Legal first name", value: person.legalFirstName },
           { label: "Legal middle name", value: person.legalMiddleName },
           { label: "Legal last name", value: person.legalLastName },
@@ -88,15 +90,12 @@ export function PersonWorkspace({ personId }: { personId: string }) {
       </Section>
 
       {hasSensitiveProjection ? <ResidencyPanel person={person} onChanged={load} /> : null}
-      <ResidencyAssessmentsPanel
-        personId={person.id}
-        canAssess={person.status === "ACTIVE" && !activeResident}
-      />
       {person.householdMemberships !== undefined ? <HouseholdPanel person={person} onChanged={load} /> : null}
+      {!activeResident ? <ResidencyAssessmentsPanel personId={person.id} canAssess={person.status === "ACTIVE"} /> : null}
       <ContactsPanel personId={person.id} />
       <ClassificationsPanel personId={person.id} />
       {person.status === "ACTIVE" ? <PersonIdentityPanel personId={person.id} /> : null}
-      {person.status === "ACTIVE" ? <StaffAccountProvisioningPanel personId={person.id} /> : null}
+      {activeResident ? <StaffAccountProvisioningPanel personId={person.id} /> : null}
     </div>
   );
 }
