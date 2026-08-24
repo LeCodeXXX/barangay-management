@@ -91,8 +91,8 @@ export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; on
 
   async function transferHead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!household || !(await confirm("Transfer household-head responsibility to the selected member?"))) return;
     const form = new FormData(event.currentTarget);
+    if (!household || !(await confirm("Transfer household-head responsibility to the selected member?"))) return;
     await run(
       async () => peopleApi.householdAction(household.id, "head-transfer", {
         newHeadMemberId: String(form.get("newHeadMemberId")),
@@ -123,8 +123,8 @@ export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; on
 
   async function lifecycle(action: "dissolve" | "archive" | "restore", event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!household || !(await confirm(`Confirm household ${action}?`))) return;
     const form = new FormData(event.currentTarget);
+    if (!household || !(await confirm(`Confirm household ${action}?`))) return;
     await run(
       async () => peopleApi.householdAction(household.id, action, {
         ...(action === "dissolve" ? { effectiveAt: String(form.get("effectiveAt")) } : {}),
@@ -205,13 +205,16 @@ export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; on
           </div>
           {history ? <AddressHistory items={history} /> : null}
           <div>
-            <h3 className="mb-2 font-semibold text-slate-900">Current members</h3>
+            <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <h3 className="font-semibold text-slate-900">Current members</h3>
+              <HouseholdActions household={household} busy={busy} onAddMember={addMember} onTransferHead={transferHead} onRelocate={relocate} onLifecycle={lifecycle} />
+            </div>
             <ul className="divide-y divide-slate-200 border-y border-slate-200">
               {household.members.map((member) => (
                 <li key={member.id} className="py-3">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div><p className="font-medium text-slate-900">{personDisplayName(member.person)}</p><p className="text-xs text-slate-500">{member.relationshipToHead.replaceAll("_", " ")} · Joined {formatDate(member.joinedAt)}</p></div>
-                    <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="flex flex-wrap gap-2">
                       {member.relationshipToHead !== "HEAD" ? <MemberRelationship memberId={member.id} busy={busy} onSubmit={memberAction} /> : null}
                       <EndMember memberId={member.id} busy={busy} onSubmit={memberAction} />
                     </div>
@@ -220,23 +223,24 @@ export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; on
               ))}
             </ul>
           </div>
-          {household.status === "ACTIVE" ? (
-            <div className="grid gap-3 lg:grid-cols-2">
-              <AddMember busy={busy} onSubmit={addMember} />
-              <TransferHead household={household} busy={busy} onSubmit={transferHead} />
-              <Relocate busy={busy} onSubmit={relocate} />
-              <LifecycleAction action="dissolve" busy={busy} onSubmit={lifecycle} />
-            </div>
-          ) : (
-            <div className="grid gap-3 lg:grid-cols-2">
-              {(household.status === "RELOCATED" || household.status === "DISSOLVED") ? <LifecycleAction action="archive" busy={busy} onSubmit={lifecycle} /> : null}
-              <LifecycleAction action="restore" busy={busy} onSubmit={lifecycle} />
-            </div>
-          )}
         </div>
       ) : null}
     </Section>
   );
+}
+
+function HouseholdActions({ household, busy, onAddMember, onTransferHead, onRelocate, onLifecycle }: {
+  household: Household;
+  busy: boolean;
+  onAddMember: (event: FormEvent<HTMLFormElement>) => void;
+  onTransferHead: (event: FormEvent<HTMLFormElement>) => void;
+  onRelocate: (event: FormEvent<HTMLFormElement>) => void;
+  onLifecycle: (action: "dissolve" | "archive" | "restore", event: FormEvent<HTMLFormElement>) => void;
+}) {
+  if (household.status === "ACTIVE") {
+    return <div className="flex flex-wrap gap-2"><AddMember busy={busy} onSubmit={onAddMember} /><TransferHead household={household} busy={busy} onSubmit={onTransferHead} /><Relocate busy={busy} onSubmit={onRelocate} /><LifecycleAction action="dissolve" busy={busy} onSubmit={onLifecycle} /></div>;
+  }
+  return <div className="flex flex-wrap gap-2">{(household.status === "RELOCATED" || household.status === "DISSOLVED") ? <LifecycleAction action="archive" busy={busy} onSubmit={onLifecycle} /> : null}<LifecycleAction action="restore" busy={busy} onSubmit={onLifecycle} /></div>;
 }
 
 function AddMember({ busy, onSubmit }: { busy: boolean; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {

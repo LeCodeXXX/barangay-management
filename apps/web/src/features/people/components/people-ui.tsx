@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Ban, ClipboardCheck, FilePlus2, Pencil, Plus, Power, RefreshCw, ShieldCheck, Star, UserCheck, UserCog, X } from "lucide-react";
+import { ArchiveRestore, ArrowRightLeft, Ban, ClipboardCheck, FilePlus2, MapPin, Pencil, Plus, Power, RefreshCw, ShieldCheck, Star, UserCheck, UserCog, UserMinus, X } from "lucide-react";
 import { humanize } from "../utils";
 
 export const inputClass =
@@ -19,7 +19,9 @@ export const dangerButtonClass =
 const modalActionSummaries = new Set([
   "Record a non-resident assessment", "Add a contact", "Verify", "Make primary", "Replace", "Invalidate",
   "Assign a classification", "Add evidence", "Revoke", "Open an identity-verification case", "Provision a staff account",
-  "Add a classification definition", "Edit definition", "Reactivate", "Deactivate",
+  "Add a classification definition", "Edit definition", "Reactivate", "Deactivate", "End current residency",
+  "Add a member", "Transfer household head", "Relocate household", "Dissolve household", "Correct relationship", "End membership",
+  "Archive household", "Restore household",
 ]);
 
 function ActionIcon({ summary }: { summary: string }) {
@@ -35,6 +37,14 @@ function ActionIcon({ summary }: { summary: string }) {
   if (summary === "Edit definition") return <Pencil aria-hidden="true" className={iconClass} />;
   if (summary === "Reactivate" || summary === "Deactivate") return <Power aria-hidden="true" className={iconClass} />;
   if (summary === "Add a classification definition") return <Plus aria-hidden="true" className={iconClass} />;
+  if (summary === "End current residency") return <Ban aria-hidden="true" className={iconClass} />;
+  if (summary === "Add a member") return <Plus aria-hidden="true" className={iconClass} />;
+  if (summary === "Transfer household head") return <ArrowRightLeft aria-hidden="true" className={iconClass} />;
+  if (summary === "Relocate household") return <MapPin aria-hidden="true" className={iconClass} />;
+  if (summary === "Dissolve household") return <Ban aria-hidden="true" className={iconClass} />;
+  if (summary === "Correct relationship") return <Pencil aria-hidden="true" className={iconClass} />;
+  if (summary === "End membership") return <UserMinus aria-hidden="true" className={iconClass} />;
+  if (summary === "Archive household" || summary === "Restore household") return <ArchiveRestore aria-hidden="true" className={iconClass} />;
   return <UserCheck aria-hidden="true" className={iconClass} />;
 }
 

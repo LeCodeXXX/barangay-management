@@ -51,8 +51,8 @@ export function ResidentUpdateDetail({ requestId }: { requestId: string }) {
 
   async function decide(decision: "approve" | "reject", event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!(await confirm(`${decision === "approve" ? "Approve and apply" : "Reject"} this resident update request?`))) return;
     const form = new FormData(event.currentTarget);
+    if (!(await confirm(`${decision === "approve" ? "Approve and apply" : "Reject"} this resident update request?`))) return;
     setBusy(true); setError(null); setMessage("");
     try {
       await peopleApi.decideResidentUpdate(requestId, decision, {

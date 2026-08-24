@@ -67,6 +67,7 @@ export async function registerPeopleRoutes(
       request.auth!.accountId,
       PERMISSIONS.PEOPLE_VIEW_SENSITIVE,
       { type: "BARANGAY", value: "CURRENT" },
+      request.auth!.mfaVerified,
     );
     return service.getPerson(id, sensitive.allowed, request.auth!.accountId);
   });

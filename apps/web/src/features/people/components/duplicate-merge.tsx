@@ -45,9 +45,10 @@ export function DuplicateMerge({ initialSourcePersonId }: { initialSourcePersonI
 
   async function merge(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
     if (!review || review.blockers.length || !(await confirm(`Merge ${personDisplayName(review.source)} into ${personDisplayName(review.target)}? The record to merge will become inactive, and all new work will use the record you keep.`))) return;
     setBusy(true); setError(null);
-    try { setMergeId((await peopleApi.mergePeople(review, String(new FormData(event.currentTarget).get("reason") ?? "").trim())).id); }
+    try { setMergeId((await peopleApi.mergePeople(review, reason)).id); }
     catch (failure) {
       const mergeError = getPeopleError(failure);
       setError(mergeError);

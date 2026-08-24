@@ -29,8 +29,10 @@ export function ResidencyPanel({ person, onChanged }: { person: PersonDetail; on
   async function endResidency(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    if (!(await confirm("End this person’s current residency? This also closes the current address and household membership."))) return;
-    setBusy(true); setError(null); setMessage("");
+    if (!(await confirm("End this person's current residency? This also closes the current address and household membership."))) return;
+    setBusy(true);
+    setError(null);
+    setMessage("");
     try {
       await peopleApi.endResidency(person.id, {
         endedAt: String(form.get("endedAt")),
@@ -39,8 +41,11 @@ export function ResidencyPanel({ person, onChanged }: { person: PersonDetail; on
       });
       setMessage("Residency ended and related current records were closed.");
       await onChanged();
-    } catch (failure) { setError(getPeopleError(failure)); }
-    finally { setBusy(false); }
+    } catch (failure) {
+      setError(getPeopleError(failure));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function reactivate(event: FormEvent<HTMLFormElement>) {
@@ -52,7 +57,9 @@ export function ResidencyPanel({ person, onChanged }: { person: PersonDetail; on
       setError(new PeopleApiError("Provide both a household ID and relationship, or leave both blank.", 400, "LOCAL_VALIDATION"));
       return;
     }
-    setBusy(true); setError(null); setMessage("");
+    setBusy(true);
+    setError(null);
+    setMessage("");
     try {
       await peopleApi.reactivateResidency(person.id, {
         startedAt: String(form.get("startedAt")),
@@ -62,32 +69,39 @@ export function ResidencyPanel({ person, onChanged }: { person: PersonDetail; on
       });
       setMessage("Residency reactivated with a newly verified period and address.");
       await onChanged();
-    } catch (failure) { setError(getPeopleError(failure)); }
-    finally { setBusy(false); }
+    } catch (failure) {
+      setError(getPeopleError(failure));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <Section title="Residency" description="Residency lifecycle actions preserve prior periods, addresses, and household history.">
+    <Section
+      title="Residency"
+      description="Residency lifecycle actions preserve prior periods, addresses, and household history."
+      actions={activeResident ? (
+        <ActionPanel summary="End current residency" danger>
+          <form className="space-y-4" onSubmit={endResidency}>
+            <label><span className={labelClass}>Effective date</span><input className={inputClass} name="endedAt" type="date" max={todayDateInput()} defaultValue={todayDateInput()} required /></label>
+            <label><span className={labelClass}>End reason</span><select className={inputClass} name="endReason" required><option value="MOVED_OUT">Moved out</option><option value="TRANSFERRED">Transferred</option><option value="DECEASED">Deceased</option><option value="CORRECTION">Correction</option><option value="OTHER">Other</option></select></label>
+            <label><span className={labelClass}>Notes</span><textarea className={inputClass} name="notes" maxLength={1000} rows={3} /></label>
+            <Notice kind="warning">A deceased decision also marks the person record as deceased. All current household memberships will end.</Notice>
+            <button className={dangerButtonClass} disabled={busy}>{busy ? "Processing…" : "End residency"}</button>
+          </form>
+        </ActionPanel>
+      ) : undefined}
+    >
       {message ? <div className="mb-4"><Notice kind="success">{message}</Notice></div> : null}
       {error ? <div className="mb-4"><ErrorState error={error} compact /></div> : null}
-      <DefinitionList items={[
-        { label: "Resident number", value: person.residentProfile?.residentNumber ?? "Not registered as a resident" },
-        { label: "Resident status", value: person.residentProfile?.status ?? "No resident profile" },
-        { label: "Official address", value: currentAddress ? formatAddress(currentAddress.address) : "No current official address" },
+      <DefinitionList highlighted items={[
+        { label: "Resident number", value: person.residentProfile?.residentNumber },
+        { label: "Resident status", value: person.residentProfile?.status },
+        { label: "Official address", value: currentAddress ? formatAddress(currentAddress.address) : undefined },
         { label: "Address verification", value: currentAddress?.verificationStatus },
       ]} />
-      <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        {activeResident ? (
-          <ActionPanel summary="End current residency" danger>
-            <form className="space-y-4" onSubmit={endResidency}>
-              <label><span className={labelClass}>Effective date</span><input className={inputClass} name="endedAt" type="date" max={todayDateInput()} defaultValue={todayDateInput()} required /></label>
-              <label><span className={labelClass}>End reason</span><select className={inputClass} name="endReason" required><option value="MOVED_OUT">Moved out</option><option value="TRANSFERRED">Transferred</option><option value="DECEASED">Deceased</option><option value="CORRECTION">Correction</option><option value="OTHER">Other</option></select></label>
-              <label><span className={labelClass}>Notes</span><textarea className={inputClass} name="notes" maxLength={1000} rows={3} /></label>
-              <Notice kind="warning">A deceased decision also marks the person record as deceased. All current household memberships will end.</Notice>
-              <button className={dangerButtonClass} disabled={busy}>{busy ? "Processing…" : "End residency"}</button>
-            </form>
-          </ActionPanel>
-        ) : person.residentProfile && person.status === "ACTIVE" ? (
+      <div className="mt-4">
+        {person.residentProfile && !activeResident && person.status === "ACTIVE" ? (
           <ActionPanel summary="Reactivate returning resident">
             <form className="space-y-4" onSubmit={reactivate}>
               <label><span className={labelClass}>New residency start date</span><input className={inputClass} name="startedAt" type="date" max={todayDateInput()} defaultValue={todayDateInput()} required /></label>
@@ -100,9 +114,9 @@ export function ResidencyPanel({ person, onChanged }: { person: PersonDetail; on
               <button className={primaryButtonClass} disabled={busy}>{busy ? "Processing…" : "Reactivate residency"}</button>
             </form>
           </ActionPanel>
-        ) : (
+        ) : !activeResident ? (
           <Notice>This person does not have a resident profile that can be ended or reactivated. Start a resident registration request when appropriate.</Notice>
-        )}
+        ) : null}
       </div>
     </Section>
   );

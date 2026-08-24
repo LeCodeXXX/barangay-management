@@ -100,8 +100,8 @@ export function ClassificationDefinitionsManager() {
   async function setActive(definition: ClassificationDefinition, active: boolean, event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const verb = active ? "reactivate" : "deactivate";
-    if (!(await confirm(`${humanize(verb)} ${definition.name}?`))) return;
     const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
+    if (!(await confirm(`${humanize(verb)} ${definition.name}?`))) return;
     setBusyId(definition.id);
     setError(null);
     setMessage("");
