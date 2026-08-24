@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { PersonSummary } from "../types";
 import { personDisplayName } from "../utils";
 import { EmptyState, ErrorState, StatusBadge, inputClass, secondaryButtonClass } from "./people-ui";
 
 export function PersonLookup({ label, selected, excludeId, onSelect }: {
-  label: string;
+  label: ReactNode;
   selected: PersonSummary | null;
   excludeId?: string;
   onSelect: (person: PersonSummary) => void;
@@ -40,7 +40,7 @@ export function PersonLookup({ label, selected, excludeId, onSelect }: {
         </div>
       ) : null}
       <form className="flex gap-2" onSubmit={search}>
-        <input className={inputClass} value={query} onChange={(event) => setQuery(event.target.value)} maxLength={200} placeholder="Enter a name" aria-label={`${label} name`} />
+        <input className={inputClass} value={query} onChange={(event) => setQuery(event.target.value)} maxLength={200} placeholder="Enter a name" aria-label="Search for a person" />
         <button className={secondaryButtonClass} disabled={loading} type="submit">{loading ? "Searching…" : "Search"}</button>
       </form>
       {error ? <div className="mt-2"><ErrorState error={error} compact /></div> : null}

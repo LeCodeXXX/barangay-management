@@ -48,13 +48,13 @@ export function MergeHistory() {
   async function revert(item: PersonMergeRecord, event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
-    if (!(await confirm(`Restore ${personDisplayName(item.sourcePerson)} as an active person?`))) return;
+    if (!(await confirm(`Restore ${personDisplayName(item.sourcePerson)} as an active person record?`))) return;
     setBusyId(item.id);
     setError(null);
     setMessage("");
     try {
       await peopleApi.revertMerge(item.id, reason);
-      setMessage("Merge reverted and the source person restored as active.");
+      setMessage("Merge reverted and the merged person record is active again.");
       await load();
     } catch (failure) {
       setError(getPeopleError(failure));
@@ -73,7 +73,7 @@ export function MergeHistory() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-xl font-semibold text-slate-950">Merge history</h2>
-          <p className="mt-1 text-sm text-slate-600">Review who merged each record and restore the source only while it still matches that merge.</p>
+          <p className="mt-1 text-sm text-slate-600">Review past merges and restore the merged record only while it still matches that merge.</p>
         </div>
         <label className="w-full sm:max-w-48">
           <span className={labelClass}>Status</span>
@@ -108,7 +108,7 @@ export function MergeHistory() {
                   <ActionPanel summary="Revert merge" danger>
                     <form className="min-w-64 space-y-3" onSubmit={(event) => void revert(item, event)}>
                       <label><span className={labelClass}>Reversion reason</span><textarea className={inputClass} name="reason" minLength={10} maxLength={1000} rows={3} required /></label>
-                      <button className={dangerButtonClass} disabled={busyId === item.id}>{busyId === item.id ? "Reverting…" : "Restore source person"}</button>
+                      <button className={dangerButtonClass} disabled={busyId === item.id}>{busyId === item.id ? "Reverting…" : "Restore merged record"}</button>
                     </form>
                   </ActionPanel>
                 ) : null}

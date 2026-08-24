@@ -16,7 +16,8 @@
     "classifications:sync": "npm run build && node dist/src/scripts/sync-classifications.js",
     "contacts:encrypt-legacy": "npm run build && node dist/src/scripts/encrypt-legacy-contacts.js",
     "bootstrap:admin": "npm run build && node dist/src/scripts/bootstrap-admin.js",
-    "seed:dummy": "npm run build && node dist/src/scripts/seed-dummy-data.js"
+    "seed:dummy": "npm run build && node dist/src/scripts/seed-dummy-data.js",
+    "seed:merge-demo": "npm run build && node dist/src/scripts/seed-duplicate-merge-demo.js"
   },
   "keywords": [],
   "author": "",
