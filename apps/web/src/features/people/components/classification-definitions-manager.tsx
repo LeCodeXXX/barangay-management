@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { ClassificationDefinition, ClassificationSensitivity } from "../types";
 import { humanize } from "../utils";
@@ -24,6 +25,7 @@ import {
 const sensitivities: ClassificationSensitivity[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 
 export function ClassificationDefinitionsManager() {
+  const confirm = useConfirm();
   const [definitions, setDefinitions] = useState<ClassificationDefinition[]>([]);
   const [includeInactive, setIncludeInactive] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -98,7 +100,7 @@ export function ClassificationDefinitionsManager() {
   async function setActive(definition: ClassificationDefinition, active: boolean, event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const verb = active ? "reactivate" : "deactivate";
-    if (!window.confirm(`${humanize(verb)} ${definition.name}?`)) return;
+    if (!(await confirm(`${humanize(verb)} ${definition.name}?`))) return;
     const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
     setBusyId(definition.id);
     setError(null);

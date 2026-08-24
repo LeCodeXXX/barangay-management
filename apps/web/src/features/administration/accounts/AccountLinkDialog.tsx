@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getIdentityError, identityApi } from "@/features/identity/api";
 import type { IdentityVerificationSummary } from "@/features/identity/types";
 import { PersonLookup } from "@/features/people/components/person-lookup";
@@ -21,6 +22,7 @@ export function AccountLinkDialog({ account, onClose, onLinked }: {
   onClose: () => void;
   onLinked: () => Promise<void>;
 }) {
+  const confirm = useConfirm();
   const [person, setPerson] = useState<PersonSummary | null>(null);
   const [verifications, setVerifications] = useState<IdentityVerificationSummary[]>([]);
   const [loadingVerifications, setLoadingVerifications] = useState(false);
@@ -61,7 +63,7 @@ export function AccountLinkDialog({ account, onClose, onLinked }: {
     event.preventDefault();
     if (!person) return;
     const values = new FormData(event.currentTarget);
-    if (!window.confirm(`Link account ${account.id} to the selected person? Active sessions will be revoked.`)) return;
+    if (!(await confirm(`Link account ${account.id} to the selected person? Active sessions will be revoked.`))) return;
     setSubmitting(true);
     setError(null);
     try {

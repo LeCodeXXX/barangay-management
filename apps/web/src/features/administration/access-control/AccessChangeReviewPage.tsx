@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useConfirm } from "@/components/ui";
 import { administrationApi } from "../api";
 import { formatDateTime, titleFromCode } from "../format";
 import type { AccessChangeReview } from "../types";
@@ -19,6 +20,7 @@ import {
 } from "../ui";
 
 export function AccessChangeReviewPage({ requestId }: { requestId: string }) {
+  const confirm = useConfirm();
   const [review, setReview] = useState<AccessChangeReview | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -37,7 +39,7 @@ export function AccessChangeReviewPage({ requestId }: { requestId: string }) {
   useEffect(() => { void load(); }, [load]);
 
   async function approve() {
-    if (!window.confirm("Approve and apply this access-control change? The backend will revalidate the current authority state.")) return;
+    if (!(await confirm("Approve and apply this access-control change? The backend will revalidate the current authority state."))) return;
     setBusy(true);
     setError(null);
     setNotice("");

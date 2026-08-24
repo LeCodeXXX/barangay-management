@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { ContactRecord } from "../types";
 import { formatDateTime } from "../utils";
@@ -19,6 +20,7 @@ import {
 } from "./people-ui";
 
 export function ContactsPanel({ personId }: { personId: string }) {
+  const confirm = useConfirm();
   const [items, setItems] = useState<ContactRecord[]>([]);
   const [includeHistory, setIncludeHistory] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -58,7 +60,7 @@ export function ContactsPanel({ personId }: { personId: string }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const reason = String(form.get("reason") ?? "").trim();
-    if ((action === "invalidate" || action === "replace") && !window.confirm(`Confirm ${action.replace("-", " ")} for ${contact.maskedValue}?`)) return;
+    if ((action === "invalidate" || action === "replace") && !(await confirm(`Confirm ${action.replace("-", " ")} for ${contact.maskedValue}?`))) return;
     setSubmitting(true); setError(null); setMessage("");
     try {
       await peopleApi.contactAction(contact.id, action, {

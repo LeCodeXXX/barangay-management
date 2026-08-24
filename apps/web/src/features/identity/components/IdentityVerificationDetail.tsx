@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import {
   ActionPanel,
   DefinitionList,
@@ -10,6 +11,7 @@ import {
   LoadingState,
   Notice,
   PageHeader,
+  Section,
   StatusBadge,
   dangerButtonClass,
   inputClass,
@@ -22,6 +24,7 @@ import { getIdentityError, identityApi, type IdentityApiError } from "../api";
 import type { IdentityEvidence, IdentityVerificationDetail as VerificationDetail } from "../types";
 
 export function IdentityVerificationDetail({ verificationId }: { verificationId: string }) {
+  const confirm = useConfirm();
   const [record, setRecord] = useState<VerificationDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -73,7 +76,7 @@ export function IdentityVerificationDetail({ verificationId }: { verificationId:
   async function invalidate(evidenceId: string, event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
-    if (!window.confirm("Invalidate this evidence record? It can no longer support approval.")) return;
+    if (!(await confirm("Invalidate this evidence record? It can no longer support approval."))) return;
     await run(() => identityApi.invalidateEvidence(evidenceId, reason), "Evidence invalidated.");
   }
 
@@ -81,7 +84,7 @@ export function IdentityVerificationDetail({ verificationId }: { verificationId:
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const notes = String(values.get("notes") ?? "").trim();
-    if (!window.confirm(`${decision === "approve" ? "Approve" : "Reject"} this identity verification?`)) return;
+    if (!(await confirm(`${decision === "approve" ? "Approve" : "Reject"} this identity verification?`))) return;
     await run(() => identityApi.decide(verificationId, decision, {
       reasonCode: String(values.get("reasonCode") ?? "").trim(),
       ...(notes ? { notes } : {}),
@@ -105,9 +108,17 @@ export function IdentityVerificationDetail({ verificationId }: { verificationId:
       {error ? <div className="mb-4"><ErrorState error={error} compact /></div> : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
-        <section className="rounded-lg border border-slate-200 p-4 sm:p-5">
-          <h2 className="text-lg font-semibold text-slate-950">Person and case</h2>
-          <div className="mt-4"><DefinitionList items={[
+        <Section
+          title="Overview"
+          description="Person identity and verification case details."
+          featured
+          actions={<Link className={secondaryButtonClass} href={`/people/${record.person.id}`}>Open person</Link>}
+        >
+          <div className="mb-5 flex flex-wrap gap-2">
+            <StatusBadge status={record.person.status} />
+            <StatusBadge status={record.status} />
+          </div>
+          <DefinitionList highlighted items={[
             { label: "Person", value: <Link className="font-semibold text-emerald-700 hover:underline" href={`/people/${record.person.id}`}>{personDisplayName(record.person)}</Link> },
             { label: "Birth date", value: formatDate(record.person.birthDate) },
             { label: "Verification method", value: record.verificationMethod },
@@ -118,8 +129,8 @@ export function IdentityVerificationDetail({ verificationId }: { verificationId:
             { label: "Account readiness", value: record.account ? `${humanize(record.account.status)} · identity ${humanize(record.account.identityStatus)} · MFA ${humanize(record.account.mfaStatus)}` : "No existing account attached" },
             { label: "Decision reason", value: record.rejectionReasonCode },
             { label: "Review notes", value: record.reviewNotes },
-          ]} /></div>
-        </section>
+          ]} />
+        </Section>
         <aside className="rounded-lg border border-slate-200 p-4">
           <h2 className="font-semibold text-slate-950">Decision rule</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">Approval requires at least one active, non-expired evidence record. Only safe metadata is displayed; files remain protected in storage.</p>
@@ -164,7 +175,7 @@ function EvidenceRow({ evidence, open, busy, onReplace, onInvalidate }: {
 }
 
 function EvidenceUpload({ busy, onSubmit }: { busy: boolean; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
-  return <ActionPanel summary="Upload evidence"><EvidenceForm busy={busy} submitLabel="Upload evidence" onSubmit={onSubmit} /></ActionPanel>;
+  return <ActionPanel summary="Upload evidence" modal><EvidenceForm busy={busy} submitLabel="Upload evidence" onSubmit={onSubmit} /></ActionPanel>;
 }
 
 function EvidenceReplacement({ evidenceId, busy, onSubmit }: { evidenceId: string; busy: boolean; onSubmit: (evidenceId: string, event: FormEvent<HTMLFormElement>) => void }) {
@@ -176,7 +187,7 @@ function EvidenceForm({ busy, submitLabel, requireReason = false, onSubmit }: { 
 }
 
 function DecisionForm({ decision, busy, onSubmit }: { decision: "approve" | "reject"; busy: boolean; onSubmit: (decision: "approve" | "reject", event: FormEvent<HTMLFormElement>) => void }) {
-  return <ActionPanel summary={decision === "approve" ? "Approve identity" : "Reject identity verification"} danger={decision === "reject"}><form className="space-y-3" onSubmit={(event) => void onSubmit(decision, event)}><label><span className={labelClass}>Decision reason code</span><input className={inputClass} name="reasonCode" minLength={2} maxLength={80} defaultValue={decision === "approve" ? "IDENTITY_MATCH_CONFIRMED" : "IDENTITY_NOT_CONFIRMED"} required /></label><label><span className={labelClass}>Review notes</span><textarea className={inputClass} name="notes" maxLength={1000} rows={3} /></label><button className={decision === "approve" ? primaryButtonClass : dangerButtonClass} disabled={busy}>{busy ? "Processing…" : decision === "approve" ? "Approve identity" : "Reject verification"}</button></form></ActionPanel>;
+  return <ActionPanel summary={decision === "approve" ? "Approve identity" : "Reject identity verification"} danger={decision === "reject"} modal><form className="space-y-3" onSubmit={(event) => void onSubmit(decision, event)}><label><span className={labelClass}>Decision reason code</span><input className={inputClass} name="reasonCode" minLength={2} maxLength={80} defaultValue={decision === "approve" ? "IDENTITY_MATCH_CONFIRMED" : "IDENTITY_NOT_CONFIRMED"} required /></label><label><span className={labelClass}>Review notes</span><textarea className={inputClass} name="notes" maxLength={1000} rows={3} /></label><button className={decision === "approve" ? primaryButtonClass : dangerButtonClass} disabled={busy}>{busy ? "Processing…" : decision === "approve" ? "Approve identity" : "Reject verification"}</button></form></ActionPanel>;
 }
 
 function evidenceForm(formElement: HTMLFormElement): FormData {

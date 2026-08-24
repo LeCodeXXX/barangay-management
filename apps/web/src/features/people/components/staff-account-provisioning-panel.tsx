@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import {
   ActionPanel,
@@ -13,6 +14,7 @@ import {
 } from "./people-ui";
 
 export function StaffAccountProvisioningPanel({ personId }: { personId: string }) {
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<PeopleApiError | null>(null);
   const [validationError, setValidationError] = useState("");
@@ -33,7 +35,7 @@ export function StaffAccountProvisioningPanel({ personId }: { personId: string }
       setValidationError("The temporary passwords do not match.");
       return;
     }
-    if (!window.confirm(`Create a staff account for ${email}? The person must already be identity-verified.`)) return;
+    if (!(await confirm(`Create a staff account for ${email}? The person must already be identity-verified.`))) return;
 
     setBusy(true);
     try {

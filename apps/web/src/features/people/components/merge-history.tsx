@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { PaginatedResponse, PersonMergeRecord } from "../types";
 import { formatDateTime, personDisplayName } from "../utils";
@@ -21,6 +22,7 @@ import {
 type MergeStatus = "ACTIVE" | "REVERTED" | "";
 
 export function MergeHistory() {
+  const confirm = useConfirm();
   const [status, setStatus] = useState<MergeStatus>("ACTIVE");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<PaginatedResponse<PersonMergeRecord> | null>(null);
@@ -46,7 +48,7 @@ export function MergeHistory() {
   async function revert(item: PersonMergeRecord, event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
-    if (!window.confirm(`Restore ${personDisplayName(item.sourcePerson)} as an active person?`)) return;
+    if (!(await confirm(`Restore ${personDisplayName(item.sourcePerson)} as an active person?`))) return;
     setBusyId(item.id);
     setError(null);
     setMessage("");

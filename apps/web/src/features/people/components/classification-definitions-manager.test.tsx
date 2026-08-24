@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ConfirmProvider } from "@/components/ui";
 import { ClassificationDefinitionsManager } from "./classification-definitions-manager";
 
 vi.mock("next/link", () => ({
@@ -35,7 +36,7 @@ describe("ClassificationDefinitionsManager", () => {
   });
 
   it("loads the controlled definition catalog", async () => {
-    render(<ClassificationDefinitionsManager />);
+    render(<ConfirmProvider><ClassificationDefinitionsManager /></ConfirmProvider>);
 
     expect(await screen.findByText("Senior citizen")).toBeInTheDocument();
     expect(screen.getByText("SENIOR_CITIZEN")).toBeInTheDocument();
@@ -43,7 +44,7 @@ describe("ClassificationDefinitionsManager", () => {
   });
 
   it("normalizes codes and creates a definition", async () => {
-    render(<ClassificationDefinitionsManager />);
+    render(<ConfirmProvider><ClassificationDefinitionsManager /></ConfirmProvider>);
     await screen.findByText("Senior citizen");
 
     fireEvent.click(screen.getByText("Add a classification definition"));

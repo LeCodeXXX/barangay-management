@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ConfirmProvider } from "@/components/ui";
 import type { RegistrationDetail as RegistrationRecord } from "../types";
 import { RegistrationDetail } from "./registration-detail";
 
@@ -65,7 +66,7 @@ describe("RegistrationDetail draft recovery", () => {
   });
 
   it("allows staff to upload evidence and submit a recovered draft", async () => {
-    render(<RegistrationDetail requestId={draft.id} />);
+    render(<ConfirmProvider><RegistrationDetail requestId={draft.id} /></ConfirmProvider>);
     expect(await screen.findByText("Evidence metadata")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Upload evidence" }));
@@ -75,7 +76,10 @@ describe("RegistrationDetail draft recovery", () => {
     fireEvent.submit(within(screen.getByRole("dialog")).getByRole("button", { name: "Upload evidence" }).closest("form")!);
 
     await waitFor(() => expect(api.uploadRegistrationEvidence).toHaveBeenCalledWith(draft.id, expect.any(FormData)));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close dialog" }));
     fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+    const confirmationDialog = screen.getByText("Please confirm").closest('[role="dialog"]') as HTMLElement | null;
+    fireEvent.click(within(confirmationDialog!).getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(api.submitRegistration).toHaveBeenCalledWith(draft.id));
   });
 });

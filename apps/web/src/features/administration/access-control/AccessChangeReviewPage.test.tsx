@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ConfirmProvider } from "@/components/ui";
 import type { AccessChangeReview } from "../types";
 import { AccessChangeReviewPage } from "./AccessChangeReviewPage";
 
@@ -49,12 +50,14 @@ describe("AccessChangeReviewPage", () => {
   });
 
   it("shows a readable authority comparison and applies an approved request", async () => {
-    render(<AccessChangeReviewPage requestId={review.id} />);
+    render(<ConfirmProvider><AccessChangeReviewPage requestId={review.id} /></ConfirmProvider>);
 
     expect(await screen.findByText("Effective dates")).toBeInTheDocument();
     expect(screen.getByText("Allow")).toBeInTheDocument();
     expect(screen.getByText("2026-08-23T00:00:00.000Z to 2026-09-01T00:00:00.000Z")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Approve and apply" }));
+    const confirmationDialog = screen.getByText("Please confirm").closest('[role="dialog"]') as HTMLElement | null;
+    fireEvent.click(within(confirmationDialog!).getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(api.approveChangeRequest).toHaveBeenCalledWith(review.id));
     expect(await screen.findByText("Access-control change approved and applied.")).toBeInTheDocument();

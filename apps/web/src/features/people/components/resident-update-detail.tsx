@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { PersonDetail, ResidentUpdateDetail as ResidentUpdateRecord } from "../types";
 import { formatDateTime, humanize, personDisplayName } from "../utils";
@@ -21,6 +22,7 @@ import {
 } from "./people-ui";
 
 export function ResidentUpdateDetail({ requestId }: { requestId: string }) {
+  const confirm = useConfirm();
   const [record, setRecord] = useState<ResidentUpdateRecord | null>(null);
   const [person, setPerson] = useState<PersonDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -40,7 +42,7 @@ export function ResidentUpdateDetail({ requestId }: { requestId: string }) {
   useEffect(() => { void load(); }, [load]);
 
   async function startReview() {
-    if (!window.confirm("Start reviewing this request? The request submitter cannot be its reviewer.")) return;
+    if (!(await confirm("Start reviewing this request? The request submitter cannot be its reviewer."))) return;
     setBusy(true); setError(null); setMessage("");
     try { await peopleApi.startResidentUpdateReview(requestId); setMessage("Review started. You are now the assigned reviewer."); await load(); }
     catch (failure) { setError(getPeopleError(failure)); }
@@ -49,7 +51,7 @@ export function ResidentUpdateDetail({ requestId }: { requestId: string }) {
 
   async function decide(decision: "approve" | "reject", event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!window.confirm(`${decision === "approve" ? "Approve and apply" : "Reject"} this resident update request?`)) return;
+    if (!(await confirm(`${decision === "approve" ? "Approve and apply" : "Reject"} this resident update request?`))) return;
     const form = new FormData(event.currentTarget);
     setBusy(true); setError(null); setMessage("");
     try {

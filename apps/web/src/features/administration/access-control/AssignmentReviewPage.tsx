@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useConfirm } from "@/components/ui";
 import { administrationApi } from "../api";
 import { formatDate, formatDateTime, personName, shortId, titleFromCode } from "../format";
 import type { AssignmentPermissionOverride, OfficialAssignmentReview } from "../types";
@@ -19,6 +20,7 @@ import {
 } from "../ui";
 
 export function AssignmentReviewPage({ assignmentId }: { assignmentId: string }) {
+  const confirm = useConfirm();
   const [assignment, setAssignment] = useState<OfficialAssignmentReview | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -37,7 +39,7 @@ export function AssignmentReviewPage({ assignmentId }: { assignmentId: string })
   useEffect(() => { void load(); }, [load]);
 
   async function approve() {
-    if (!window.confirm("Approve this official assignment and activate its scoped roles?")) return;
+    if (!(await confirm("Approve this official assignment and activate its scoped roles?"))) return;
     setBusy(true);
     setError(null);
     setNotice("");

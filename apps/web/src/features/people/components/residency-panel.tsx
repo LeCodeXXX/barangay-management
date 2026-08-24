@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, PeopleApiError } from "../services/people-api";
 import type { HouseholdRelationship, PersonDetail } from "../types";
 import { formatAddress, optionalText, todayDateInput } from "../utils";
@@ -18,6 +19,7 @@ import {
 } from "./people-ui";
 
 export function ResidencyPanel({ person, onChanged }: { person: PersonDetail; onChanged: () => Promise<void> }) {
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<PeopleApiError | null>(null);
   const [message, setMessage] = useState("");
@@ -27,7 +29,7 @@ export function ResidencyPanel({ person, onChanged }: { person: PersonDetail; on
   async function endResidency(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    if (!window.confirm("End this person’s current residency? This also closes the current address and household membership.")) return;
+    if (!(await confirm("End this person’s current residency? This also closes the current address and household membership."))) return;
     setBusy(true); setError(null); setMessage("");
     try {
       await peopleApi.endResidency(person.id, {

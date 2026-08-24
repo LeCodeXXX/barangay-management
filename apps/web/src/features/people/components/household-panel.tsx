@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, PeopleApiError } from "../services/people-api";
 import type { Household, HouseholdRelationship, PersonDetail } from "../types";
 import { formatAddress, formatDate, personDisplayName, todayDateInput } from "../utils";
@@ -21,6 +22,7 @@ import {
 } from "./people-ui";
 
 export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; onChanged: () => Promise<void> }) {
+  const confirm = useConfirm();
   const membership = person.householdMemberships?.[0];
   const [household, setHousehold] = useState<Household | null>(null);
   const [loading, setLoading] = useState(Boolean(membership));
@@ -89,7 +91,7 @@ export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; on
 
   async function transferHead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!household || !window.confirm("Transfer household-head responsibility to the selected member?")) return;
+    if (!household || !(await confirm("Transfer household-head responsibility to the selected member?"))) return;
     const form = new FormData(event.currentTarget);
     await run(
       async () => peopleApi.householdAction(household.id, "head-transfer", {
@@ -106,7 +108,7 @@ export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; on
     if (!household) return;
     const form = new FormData(event.currentTarget);
     const remainsInBarangay = form.get("remainsInBarangay") === "true";
-    if (!remainsInBarangay && !window.confirm("This will end all current memberships and mark the household relocated. Continue?")) return;
+    if (!remainsInBarangay && !(await confirm("This will end all current memberships and mark the household relocated. Continue?"))) return;
     await run(
       async () => peopleApi.householdAction(household.id, "relocate", {
         address: addressFromForm(form, "relocate"),
@@ -121,7 +123,7 @@ export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; on
 
   async function lifecycle(action: "dissolve" | "archive" | "restore", event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!household || !window.confirm(`Confirm household ${action}?`)) return;
+    if (!household || !(await confirm(`Confirm household ${action}?`))) return;
     const form = new FormData(event.currentTarget);
     await run(
       async () => peopleApi.householdAction(household.id, action, {
@@ -137,7 +139,7 @@ export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; on
     event.preventDefault();
     if (!household) return;
     const form = new FormData(event.currentTarget);
-    if (action === "end" && !window.confirm("End this person’s household membership?")) return;
+    if (action === "end" && !(await confirm("End this person’s household membership?"))) return;
     await run(
       action === "end"
         ? async () => peopleApi.endHouseholdMember(household.id, memberId, { leftAt: String(form.get("leftAt")), reason: String(form.get("reason")) })

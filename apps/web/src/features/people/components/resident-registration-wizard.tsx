@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, PeopleApiError } from "../services/people-api";
 import type { Address, HouseholdRelationship, IntakeChannel, PersonDetail } from "../types";
 import { optionalText, personDisplayName, todayDateInput } from "../utils";
@@ -24,6 +25,7 @@ interface RegistrationDraft {
 }
 
 export function ResidentRegistrationWizard({ personId }: { personId: string }) {
+  const confirm = useConfirm();
   const [person, setPerson] = useState<PersonDetail | null>(null);
   const [step, setStep] = useState(1);
   const [draft, setDraft] = useState<RegistrationDraft>({ submissionChannel: "WALK_IN" });
@@ -101,7 +103,7 @@ export function ResidentRegistrationWizard({ personId }: { personId: string }) {
   }
 
   async function submitRequest() {
-    if (!window.confirm("Submit this resident registration for independent review? It cannot be edited through this frontend afterward.")) return;
+    if (!(await confirm("Submit this resident registration for independent review? It cannot be edited through this frontend afterward."))) return;
     setBusy(true); setError(null); setMessage("");
     try {
       await peopleApi.submitRegistration(requestId);

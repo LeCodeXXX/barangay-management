@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { ResidencyAssessment } from "../types";
 import { formatDateTime, humanize } from "../utils";
@@ -19,6 +20,7 @@ import {
 } from "./people-ui";
 
 export function ResidencyAssessmentsPanel({ personId, canAssess }: { personId: string; canAssess: boolean }) {
+  const confirm = useConfirm();
   const [assessments, setAssessments] = useState<ResidencyAssessment[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -48,7 +50,7 @@ export function ResidencyAssessmentsPanel({ personId, canAssess }: { personId: s
     const effect = result === "CONFIRMED_NON_RESIDENT"
       ? "This confirms that the person is not currently a resident."
       : "This records that the available evidence is insufficient.";
-    if (!window.confirm(`${effect} Continue?`)) return;
+    if (!(await confirm(`${effect} Continue?`))) return;
 
     setBusy(true);
     setError(null);

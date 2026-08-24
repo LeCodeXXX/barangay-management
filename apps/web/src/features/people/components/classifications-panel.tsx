@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { ClassificationDefinition, PersonClassification } from "../types";
 import { formatDate, humanize, todayDateInput } from "../utils";
@@ -19,6 +20,7 @@ import {
 } from "./people-ui";
 
 export function ClassificationsPanel({ personId }: { personId: string }) {
+  const confirm = useConfirm();
   const [items, setItems] = useState<PersonClassification[]>([]);
   const [definitions, setDefinitions] = useState<ClassificationDefinition[]>([]);
   const [includeHistory, setIncludeHistory] = useState(false);
@@ -64,7 +66,7 @@ export function ClassificationsPanel({ personId }: { personId: string }) {
   async function action(item: PersonClassification, name: "verify" | "revoke", event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
-    if (name === "revoke" && !window.confirm(`Revoke ${item.classification.name}?`)) return;
+    if (name === "revoke" && !(await confirm(`Revoke ${item.classification.name}?`))) return;
     setBusy(true); setError(null); setMessage("");
     try {
       await peopleApi.classificationAction(item.id, name, reason);

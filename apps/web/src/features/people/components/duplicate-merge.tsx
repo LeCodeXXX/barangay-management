@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { MergeReview, PersonSummary } from "../types";
 import { formatDate, humanize, personDisplayName } from "../utils";
@@ -20,6 +21,7 @@ import {
 } from "./people-ui";
 
 export function DuplicateMerge({ initialSourcePersonId }: { initialSourcePersonId?: string }) {
+  const confirm = useConfirm();
   const [source, setSource] = useState<PersonSummary | null>(null);
   const [target, setTarget] = useState<PersonSummary | null>(null);
   const [review, setReview] = useState<MergeReview | null>(null);
@@ -42,7 +44,7 @@ export function DuplicateMerge({ initialSourcePersonId }: { initialSourcePersonI
 
   async function merge(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!review || review.blockers.length || !window.confirm(`Merge ${personDisplayName(review.source)} into ${personDisplayName(review.target)}? The source becomes an alias and cannot be selected for new workflows.`)) return;
+    if (!review || review.blockers.length || !(await confirm(`Merge ${personDisplayName(review.source)} into ${personDisplayName(review.target)}? The source becomes an alias and cannot be selected for new workflows.`))) return;
     setBusy(true); setError(null);
     try { setMergeId((await peopleApi.mergePeople(review, String(new FormData(event.currentTarget).get("reason") ?? "").trim())).id); }
     catch (failure) {

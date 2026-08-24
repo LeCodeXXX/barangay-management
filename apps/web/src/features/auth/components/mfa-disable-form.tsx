@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Alert, Button, FieldFrame, Input } from "@/components/ui";
+import { Alert, Button, FieldFrame, Input, useConfirm } from "@/components/ui";
 import { AuthApiError, disableMfaEnrollment } from "../auth-api";
 import { useAuth } from "../auth-provider";
 
 export function MfaDisableForm() {
   const auth = useAuth();
+  const confirm = useConfirm();
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,7 +16,7 @@ export function MfaDisableForm() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    if (!window.confirm("Disable MFA and revoke all current sessions? You will need to sign in again.")) return;
+    if (!(await confirm("Disable MFA and revoke all current sessions? You will need to sign in again."))) return;
     setBusy(true);
     setError("");
     try {

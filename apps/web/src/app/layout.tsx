@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Poppins } from "next/font/google";
+import { ConfirmProvider } from "@/components/ui";
 import { AuthProvider } from "@/features/auth";
 import "./globals.css";
 
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${poppins.variable} h-full antialiased`}>
-      <body className="min-h-full"><AuthProvider>{children}</AuthProvider></body>
+      <body className="min-h-full"><AuthProvider><ConfirmProvider>{children}</ConfirmProvider></AuthProvider></body>
     </html>
   );
 }

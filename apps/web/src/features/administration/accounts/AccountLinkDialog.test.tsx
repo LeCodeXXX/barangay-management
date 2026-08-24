@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ConfirmProvider } from "@/components/ui";
 import type { ManagedAccount } from "../types";
 import { AccountLinkDialog } from "./AccountLinkDialog";
 
@@ -82,7 +83,7 @@ describe("AccountLinkDialog", () => {
 
   it("uses a matching verified case instead of asking staff to paste its ID", async () => {
     const onLinked = vi.fn().mockResolvedValue(undefined);
-    render(<AccountLinkDialog account={account} onClose={vi.fn()} onLinked={onLinked} />);
+    render(<ConfirmProvider><AccountLinkDialog account={account} onClose={vi.fn()} onLinked={onLinked} /></ConfirmProvider>);
 
     fireEvent.click(screen.getByRole("button", { name: "Select Ana Santos" }));
     await waitFor(() => expect(mocks.listVerifications).toHaveBeenCalledWith({
@@ -96,6 +97,8 @@ describe("AccountLinkDialog", () => {
     });
     fireEvent.change(screen.getByLabelText("Recovery reason"), { target: { value: "Restore the verified staff account link" } });
     fireEvent.click(screen.getByRole("button", { name: "Link verified account" }));
+    const confirmationDialog = screen.getByText("Please confirm").closest('[role="dialog"]') as HTMLElement | null;
+    fireEvent.click(within(confirmationDialog!).getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(mocks.linkAccountToPerson).toHaveBeenCalledWith(
       account.id,

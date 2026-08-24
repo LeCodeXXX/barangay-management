@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useConfirm } from "@/components/ui";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { RegistrationDetail as RegistrationRecord, ResidencyAssessment } from "../types";
 import { formatAddress, formatDate, formatDateTime, humanize, personDisplayName } from "../utils";
@@ -23,6 +24,7 @@ import {
 } from "./people-ui";
 
 export function RegistrationDetail({ requestId }: { requestId: string }) {
+  const confirm = useConfirm();
   const [record, setRecord] = useState<RegistrationRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,7 @@ export function RegistrationDetail({ requestId }: { requestId: string }) {
   }
 
   async function submitRequest() {
-    if (!window.confirm("Submit this registration for independent review?")) return;
+    if (!(await confirm("Submit this registration for independent review?"))) return;
     await run(() => peopleApi.submitRegistration(requestId), "Registration submitted for review.");
   }
 
@@ -75,7 +77,7 @@ export function RegistrationDetail({ requestId }: { requestId: string }) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const notes = String(values.get("notes") ?? "").trim();
-    if (!window.confirm(`${decision === "approve" ? "Approve" : "Reject"} this resident registration?`)) return;
+    if (!(await confirm(`${decision === "approve" ? "Approve" : "Reject"} this resident registration?`))) return;
     await run(() => peopleApi.decideRegistration(requestId, decision, {
       reasonCode: String(values.get("reasonCode") ?? "").trim(),
       ...(notes ? { notes } : {}),
@@ -88,9 +90,9 @@ export function RegistrationDetail({ requestId }: { requestId: string }) {
     const values = new FormData(event.currentTarget);
     const result = String(values.get("result")) as ResidencyAssessment["result"];
     const notes = String(values.get("notes") ?? "").trim();
-    if (!window.confirm(result === "CONFIRMED_NON_RESIDENT"
+    if (!(await confirm(result === "CONFIRMED_NON_RESIDENT"
       ? "Confirm this person is not currently a barangay resident and reject this registration?"
-      : "Record that the available residency evidence is insufficient?")) return;
+      : "Record that the available residency evidence is insufficient?"))) return;
     await run(() => peopleApi.createNonresidentAssessment(record.applicantPerson.id, {
       registrationRequestId: requestId,
       result,
