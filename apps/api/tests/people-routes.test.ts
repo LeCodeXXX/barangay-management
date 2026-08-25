@@ -23,10 +23,11 @@ test("person details evaluates sensitive access using the session MFA status", a
   } as unknown as FastifyInstance;
   let evaluationArguments: unknown[] | undefined;
   let sensitiveProjection: boolean | undefined;
+  let mfaRequired = false;
   const authorization = {
     evaluate: async (...args: unknown[]) => {
       evaluationArguments = args;
-      return { allowed: true, assignmentIds: [], roleCodes: [], positionCodes: [], mfaRequired: false };
+      return { allowed: !mfaRequired, assignmentIds: [], roleCodes: [], positionCodes: [], mfaRequired };
     },
   } as unknown as AuthorizationService;
   const people = {
@@ -58,4 +59,13 @@ test("person details evaluates sensitive access using the session MFA status", a
     true,
   ]);
   assert.equal(sensitiveProjection, true);
+
+  mfaRequired = true;
+  await assert.rejects(
+    () => handler({
+      params: { id: "3dde397a-402b-4cad-9324-9e47950727fe" },
+      auth: { accountId: "6ef10537-49c7-4767-b30a-02b609b14cfd", mfaVerified: false },
+    }),
+    (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "MFA_REQUIRED"),
+  );
 });

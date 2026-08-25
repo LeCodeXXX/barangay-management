@@ -41,59 +41,29 @@ export class AuthorizationService {
   ): Promise<EffectiveAuthorization> {
     const now = new Date();
     const assignments = await this.repository.findActiveAssignments(accountId, now);
-    const grants: PermissionGrant[] = [];
-    const assignmentIds = new Set<string>();
-    const roleCodes = new Set<string>();
-    const positionCodes = new Set<string>();
+    return evaluateAssignments(assignments, permissionCode, requiredScope, mfaVerified, now);
+  }
+
+  async listAvailablePermissionCodes(
+    accountId: string,
+    requiredScope: RequiredScope = { type: "BARANGAY", value: "CURRENT" },
+  ): Promise<string[]> {
+    const now = new Date();
+    const assignments = await this.repository.findActiveAssignments(accountId, now);
+    const codes = new Set<string>();
 
     for (const assignment of assignments) {
       for (const assignmentRole of assignment.roles) {
-        if (!assignmentRole.role.active || !scopeListMatches(assignmentRole.scopes, requiredScope, now)) {
-          continue;
-        }
         for (const rolePermission of assignmentRole.role.permissions) {
-          grants.push({
-            code: rolePermission.permission.code,
-            effect: rolePermission.effect,
-            assignmentId: assignment.id,
-            positionCode: assignment.position.code,
-            roleCode: assignmentRole.role.code,
-            requiresMfa: assignmentRole.role.requiresMfa || permissionRequiresMfa(rolePermission.permission.riskLevel),
-          });
+          codes.add(rolePermission.permission.code);
         }
       }
-      for (const override of assignment.overrides) {
-        if (scopeMatches(override.scopeType, override.scopeValue, requiredScope)) {
-          grants.push({
-            code: override.permission.code,
-            effect: override.effect,
-            assignmentId: assignment.id,
-            positionCode: assignment.position.code,
-            requiresMfa: permissionRequiresMfa(override.permission.riskLevel),
-          });
-        }
-      }
+      for (const override of assignment.overrides) codes.add(override.permission.code);
     }
 
-    const relevant = grants.filter((grant) => grant.code === permissionCode);
-    const denied = relevant.some((grant) => grant.effect === "DENY");
-    const eligibleAllows = relevant.filter((grant) => grant.effect === "ALLOW" && (!grant.requiresMfa || mfaVerified));
-    const mfaRequired = !denied && eligibleAllows.length === 0
-      && relevant.some((grant) => grant.effect === "ALLOW" && grant.requiresMfa);
-    const allowed = !denied && eligibleAllows.length > 0;
-    const attribution = allowed ? eligibleAllows : relevant;
-    for (const grant of attribution) {
-      assignmentIds.add(grant.assignmentId);
-      positionCodes.add(grant.positionCode);
-      if (grant.roleCode) roleCodes.add(grant.roleCode);
-    }
-    return {
-      allowed,
-      assignmentIds: [...assignmentIds],
-      roleCodes: [...roleCodes],
-      positionCodes: [...positionCodes],
-      mfaRequired,
-    };
+    return [...codes]
+      .filter((code) => evaluateAssignments(assignments, code, requiredScope, true, now).allowed)
+      .sort();
   }
 
   async require(
@@ -109,6 +79,68 @@ export class AuthorizationService {
     }
     return result;
   }
+}
+
+function evaluateAssignments(
+  assignments: ActiveAssignments,
+  permissionCode: string,
+  requiredScope: RequiredScope,
+  mfaVerified: boolean,
+  now: Date,
+): EffectiveAuthorization {
+  const grants: PermissionGrant[] = [];
+  const assignmentIds = new Set<string>();
+  const roleCodes = new Set<string>();
+  const positionCodes = new Set<string>();
+
+  for (const assignment of assignments) {
+    for (const assignmentRole of assignment.roles) {
+      if (!assignmentRole.role.active || !scopeListMatches(assignmentRole.scopes, requiredScope, now)) {
+        continue;
+      }
+      for (const rolePermission of assignmentRole.role.permissions) {
+        grants.push({
+          code: rolePermission.permission.code,
+          effect: rolePermission.effect,
+          assignmentId: assignment.id,
+          positionCode: assignment.position.code,
+          roleCode: assignmentRole.role.code,
+          requiresMfa: assignmentRole.role.requiresMfa || permissionRequiresMfa(rolePermission.permission.riskLevel),
+        });
+      }
+    }
+    for (const override of assignment.overrides) {
+      if (scopeMatches(override.scopeType, override.scopeValue, requiredScope)) {
+        grants.push({
+          code: override.permission.code,
+          effect: override.effect,
+          assignmentId: assignment.id,
+          positionCode: assignment.position.code,
+          requiresMfa: permissionRequiresMfa(override.permission.riskLevel),
+        });
+      }
+    }
+  }
+
+  const relevant = grants.filter((grant) => grant.code === permissionCode);
+  const denied = relevant.some((grant) => grant.effect === "DENY");
+  const eligibleAllows = relevant.filter((grant) => grant.effect === "ALLOW" && (!grant.requiresMfa || mfaVerified));
+  const mfaRequired = !denied && eligibleAllows.length === 0
+    && relevant.some((grant) => grant.effect === "ALLOW" && grant.requiresMfa);
+  const allowed = !denied && eligibleAllows.length > 0;
+  const attribution = allowed ? eligibleAllows : relevant;
+  for (const grant of attribution) {
+    assignmentIds.add(grant.assignmentId);
+    positionCodes.add(grant.positionCode);
+    if (grant.roleCode) roleCodes.add(grant.roleCode);
+  }
+  return {
+    allowed,
+    assignmentIds: [...assignmentIds],
+    roleCodes: [...roleCodes],
+    positionCodes: [...positionCodes],
+    mfaRequired,
+  };
 }
 
 function permissionRequiresMfa(riskLevel: RiskLevel): boolean {

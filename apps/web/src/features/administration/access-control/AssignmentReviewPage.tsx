@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Ban, CalendarX, CircleCheck, CirclePause, CircleX, FilePenLine, GitCompareArrows, KeyRound, Plus, RotateCcw, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Ban, CalendarX, CircleCheck, CirclePause, CircleX, FilePenLine, GitCompareArrows, KeyRound, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useConfirm } from "@/components/ui";
+import { PERMISSIONS, usePermissions } from "@/features/auth";
 import { administrationApi } from "../api";
 import { formatDate, formatDateTime, personName, shortId, titleFromCode } from "../format";
 import type { AssignmentPermissionOverride, AssignmentRole, OfficialAssignmentReview, PendingChangeReceipt, Permission, Role, RoleDifferences } from "../types";
@@ -32,6 +33,17 @@ type RoleAction = "suspend" | "restore" | "revoke";
 
 export function AssignmentReviewPage({ assignmentId }: { assignmentId: string }) {
   const confirm = useConfirm();
+  const permissions = usePermissions();
+  const canApprove = permissions.hasPermission(PERMISSIONS.ACCESS_CONTROL_APPROVE_ASSIGNMENT);
+  const canManageRoles = permissions.hasPermission(PERMISSIONS.ACCESS_CONTROL_MANAGE_ASSIGNMENT_ROLES);
+  const canManageOverrides = permissions.hasPermission(PERMISSIONS.ACCESS_CONTROL_MANAGE_OVERRIDES);
+  const canLoadRoleReferences = permissions.hasPermission(PERMISSIONS.ACCESS_CONTROL_MANAGE_ROLES);
+  const canRequestRole = canManageRoles && canLoadRoleReferences;
+  const canRequestOverride = canManageOverrides && canLoadRoleReferences;
+  const canSuspend = permissions.hasPermission(PERMISSIONS.ACCESS_CONTROL_SUSPEND_ASSIGNMENT);
+  const canResume = permissions.hasPermission(PERMISSIONS.ACCESS_CONTROL_RESUME_ASSIGNMENT);
+  const canEndAssignment = permissions.hasPermission(PERMISSIONS.ACCESS_CONTROL_END_ASSIGNMENT);
+  const canRevokeAssignment = permissions.hasPermission(PERMISSIONS.ACCESS_CONTROL_REVOKE_ASSIGNMENT);
   const [assignment, setAssignment] = useState<OfficialAssignmentReview | null>(null);
   const [references, setReferences] = useState<ReferenceData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,7 +80,9 @@ export function AssignmentReviewPage({ assignmentId }: { assignmentId: string })
   }, []);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { void loadReferences(); }, [loadReferences]);
+  useEffect(() => {
+    if (canRequestRole || canRequestOverride) void loadReferences();
+  }, [canRequestOverride, canRequestRole, loadReferences]);
 
   async function approve() {
     if (!(await confirm("Approve this official assignment and activate its scoped roles?"))) return;
@@ -145,6 +159,7 @@ export function AssignmentReviewPage({ assignmentId }: { assignmentId: string })
   const isActive = assignment.status === "ACTIVE";
   const canEnd = ["ACTIVE", "SUSPENDED"].includes(assignment.status);
   const canRevoke = ["PENDING", "ACTIVE", "SUSPENDED"].includes(assignment.status);
+  const showAssignmentControls = isActive || (assignment.status === "PENDING" && canApprove);
 
   return (
     <div className="space-y-6">
@@ -161,7 +176,8 @@ export function AssignmentReviewPage({ assignmentId }: { assignmentId: string })
             <Detail label="Position" value={`${assignment.position.name} (${assignment.position.code})`} />
             <Detail label="Account" value={assignment.account.id} mono />
             <Detail label="Account state" value={`${titleFromCode(assignment.account.status)} · identity ${titleFromCode(assignment.account.identityStatus)} · MFA ${titleFromCode(assignment.account.mfaStatus)}`} />
-            <Detail label="Assignment dates" value={`${formatDate(assignment.startAt)} to ${formatDate(assignment.endAt)}`} />
+            <Detail label="Assignment starts" value={formatDateTime(assignment.startAt)} />
+            <Detail label="Assignment ends" value={assignment.endAt ? formatDateTime(assignment.endAt) : "Open-ended"} />
             <Detail label="Source of authority" value={assignment.sourceOfAuthority} />
             <Detail label="Created" value={`${formatDateTime(assignment.createdAt)} by ${shortId(assignment.createdByAccountId)}`} />
             <Detail label="Approved" value={assignment.approvedAt ? `${formatDateTime(assignment.approvedAt)} by ${shortId(assignment.approvedByAccountId ?? "")}` : null} />
@@ -177,7 +193,24 @@ export function AssignmentReviewPage({ assignmentId }: { assignmentId: string })
 
       <Panel className="p-4 sm:p-5">
         <h2 className="text-lg font-semibold text-slate-950">Scoped roles</h2>
-        <div className="mt-4 divide-y divide-slate-200 border-y border-slate-200">{assignment.roles.map((grant) => <article className="py-4" key={grant.id}><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-slate-900">{grant.role.name} ({grant.role.code})</p><StatusBadge value={grant.status} />{grant.role.requiresMfa ? <span className="text-xs font-medium text-slate-500">MFA required</span> : null}</div><ul className="mt-2 flex flex-wrap gap-2">{grant.scopes.map((scope, index) => <li className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700" key={`${scope.scopeType}-${scope.scopeValue}-${index}`}>{titleFromCode(scope.scopeType)}: {scope.scopeValue}</li>)}</ul></article>)}</div>
+        <div className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
+          {assignment.roles.map((grant) => (
+            <article className="py-4" key={grant.id}>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-semibold text-slate-900">{grant.role.name} ({grant.role.code})</p>
+                <StatusBadge value={grant.status} />
+              </div>
+              <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+                <Detail label="Role starts" value={formatDateTime(grant.startsAt)} />
+                <Detail label="Role ends" value={grant.endsAt ? formatDateTime(grant.endsAt) : "Open-ended"} />
+                <Detail label="Role MFA" value={grant.role.requiresMfa ? "Required" : "Not required"} />
+              </dl>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {grant.scopes.map((scope, index) => <li className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700" key={`${scope.scopeType}-${scope.scopeValue}-${index}`}>{titleFromCode(scope.scopeType)}: {scope.scopeValue}</li>)}
+              </ul>
+            </article>
+          ))}
+        </div>
       </Panel>
 
       <Panel className="p-4 sm:p-5">
@@ -186,27 +219,27 @@ export function AssignmentReviewPage({ assignmentId }: { assignmentId: string })
         {assignment.overrides.length === 0 ? <p className="mt-4 text-sm text-slate-600">No active permission overrides.</p> : <ul className="mt-4 divide-y divide-slate-200 border-y border-slate-200">{assignment.overrides.map((override) => <li className="py-4" key={override.id}><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-slate-900">{override.permission.code}</p><StatusBadge value={override.effect} /><StatusBadge value={override.permission.riskLevel} /></div><p className="mt-1 text-sm text-slate-600">{titleFromCode(override.scopeType)}: {override.scopeValue} · {formatDate(override.startsAt)} to {formatDate(override.endsAt)}</p><p className="mt-1 text-sm text-slate-600">{override.reason}</p></li>)}</ul>}
       </Panel>
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      {showAssignmentControls ? <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <header className="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 className="text-lg font-semibold text-slate-950">Assignment controls</h2><p className="mt-1 text-sm text-slate-600">Make routine assignment and role changes after reviewing the information above.</p></header>
-        {assignment.status === "PENDING" ? <ActionRow title="Approve assignment" description="Activation gives the official the scoped roles shown above."><button className={primaryButtonClassName} disabled={!assignment.review.canApprove || busy} onClick={() => void approve()}><CircleCheck aria-hidden="true" className="mr-2 size-4" />{busy ? "Approving…" : "Approve assignment"}</button></ActionRow> : null}
-        {isActive ? <ActionRow title="Authority requests" description="Role, scope, and override changes that increase or reduce authority may require separate approval."><div className="flex flex-wrap gap-2"><button type="button" className={secondaryButtonClassName} onClick={() => void showDifferences()}><GitCompareArrows aria-hidden="true" className="mr-2 size-4" />Compare defaults</button><button type="button" className={secondaryButtonClassName} disabled={!references} onClick={() => setGrantTarget(assignment)}><Plus aria-hidden="true" className="mr-2 size-4" />Request role</button><button type="button" className={secondaryButtonClassName} disabled={!references} onClick={() => setOverrideTarget(assignment)}><KeyRound aria-hidden="true" className="mr-2 size-4" />Request override</button></div></ActionRow> : null}
-        {isActive && assignment.roles.length ? <ActionRow title="Role changes" description="Manage each role grant without changing the assignment itself."><div className="space-y-3">{assignment.roles.map((grant) => <div className="flex flex-col gap-3 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between" key={grant.id}><div><p className="font-medium text-slate-900">{grant.role.name}</p><p className="text-sm text-slate-600">{titleFromCode(grant.status)}</p></div><div className="flex flex-wrap gap-2">{grant.status === "ACTIVE" ? <><button type="button" className={secondaryButtonClassName} onClick={() => setScopeTarget(grant)}><FilePenLine aria-hidden="true" className="mr-2 size-4" />Replace scope</button><button type="button" className={secondaryButtonClassName} onClick={() => roleReasonAction(grant, "suspend")}><CirclePause aria-hidden="true" className="mr-2 size-4" />Suspend</button><button type="button" className={dangerButtonClassName} onClick={() => roleReasonAction(grant, "revoke")}><Ban aria-hidden="true" className="mr-2 size-4" />Request revoke</button></> : null}{grant.status === "SUSPENDED" ? <button type="button" className={secondaryButtonClassName} onClick={() => roleReasonAction(grant, "restore")}><RotateCcw aria-hidden="true" className="mr-2 size-4" />Request restore</button> : null}</div></div>)}</div></ActionRow> : null}
-        {isActive && assignment.overrides.length ? <ActionRow title="Override changes" description="Revoke an exception through an independently reviewed request."><div className="flex flex-wrap gap-2">{assignment.overrides.map((override) => <button type="button" className={dangerButtonClassName} onClick={() => requestOverrideRevocation(override)} key={override.id}><Ban aria-hidden="true" className="mr-2 size-4" />Revoke {override.permission.code}</button>)}</div></ActionRow> : null}
-        {referenceError ? <div className="border-t border-slate-200 p-4 sm:p-5"><ErrorMessage error={referenceError} /></div> : null}
-      </section>
+        {assignment.status === "PENDING" && canApprove ? <ActionRow title="Approve assignment" description="Activation gives the official the scoped roles shown above."><button className={primaryButtonClassName} disabled={!assignment.review.canApprove || busy} onClick={() => void approve()}><CircleCheck aria-hidden="true" className="mr-2 size-4" />{busy ? "Approving…" : "Approve assignment"}</button></ActionRow> : null}
+        {isActive ? <ActionRow title="Authority review" description="Compare defaults and use only the change controls available to you."><div className="flex flex-wrap gap-2"><button type="button" className={secondaryButtonClassName} onClick={() => void showDifferences()}><GitCompareArrows aria-hidden="true" className="mr-2 size-4" />Compare defaults</button>{canRequestRole ? <button type="button" className={secondaryButtonClassName} disabled={!references} onClick={() => setGrantTarget(assignment)}><Plus aria-hidden="true" className="mr-2 size-4" />Request role</button> : null}{canRequestOverride ? <button type="button" className={secondaryButtonClassName} disabled={!references} onClick={() => setOverrideTarget(assignment)}><KeyRound aria-hidden="true" className="mr-2 size-4" />Request override</button> : null}</div></ActionRow> : null}
+        {isActive && canManageRoles && assignment.roles.length ? <ActionRow title="Role changes" description="Manage each role grant without changing the assignment itself."><div className="space-y-3">{assignment.roles.map((grant) => <div className="flex flex-col gap-3 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between" key={grant.id}><div><p className="font-medium text-slate-900">{grant.role.name}</p><p className="text-sm text-slate-600">{titleFromCode(grant.status)}</p></div><div className="flex flex-wrap gap-2">{grant.status === "ACTIVE" ? <><button type="button" className={secondaryButtonClassName} onClick={() => setScopeTarget(grant)}><FilePenLine aria-hidden="true" className="mr-2 size-4" />Replace scope</button><button type="button" className={secondaryButtonClassName} onClick={() => roleReasonAction(grant, "suspend")}><CirclePause aria-hidden="true" className="mr-2 size-4" />Suspend</button><button type="button" className={dangerButtonClassName} onClick={() => roleReasonAction(grant, "revoke")}><Ban aria-hidden="true" className="mr-2 size-4" />Request revoke</button></> : null}{grant.status === "SUSPENDED" ? <button type="button" className={secondaryButtonClassName} onClick={() => roleReasonAction(grant, "restore")}><RotateCcw aria-hidden="true" className="mr-2 size-4" />Request restore</button> : null}</div></div>)}</div></ActionRow> : null}
+        {isActive && canManageOverrides && assignment.overrides.length ? <ActionRow title="Override changes" description="Revoke an exception through an independently reviewed request."><div className="flex flex-wrap gap-2">{assignment.overrides.map((override) => <button type="button" className={dangerButtonClassName} onClick={() => requestOverrideRevocation(override)} key={override.id}><Ban aria-hidden="true" className="mr-2 size-4" />Revoke {override.permission.code}</button>)}</div></ActionRow> : null}
+        {(canRequestRole || canRequestOverride) && referenceError ? <div className="border-t border-slate-200 p-4 sm:p-5"><ErrorMessage error={referenceError} /></div> : null}
+      </section> : null}
 
-      <section className="overflow-hidden rounded-xl border border-red-200 bg-white">
+      {canSuspend || canResume || canEndAssignment || canRevokeAssignment ? <section className="overflow-hidden rounded-xl border border-red-200 bg-white">
         <header className="border-b border-red-200 bg-red-50/40 px-4 py-4 sm:px-5"><h2 className="text-lg font-semibold text-red-900">Assignment danger zone</h2><p className="mt-1 text-sm text-red-800">These lifecycle actions can remove authority, end the assignment, or permanently revoke it.</p></header>
-        {assignment.status === "ACTIVE" ? <ActionRow title="Suspend assignment" description="Temporarily remove authority while preserving the assignment for possible restoration."><button type="button" className={dangerButtonClassName} onClick={() => assignmentReasonAction("suspend")}><CirclePause aria-hidden="true" className="mr-2 size-4" />Suspend assignment</button></ActionRow> : null}
-        {assignment.status === "SUSPENDED" ? <ActionRow title="Resume assignment" description="The system will recheck account, identity, MFA, dates, and eligibility before restoring authority."><button type="button" className={secondaryButtonClassName} onClick={() => assignmentReasonAction("resume")}><RotateCcw aria-hidden="true" className="mr-2 size-4" />Resume assignment</button></ActionRow> : null}
-        {canEnd ? <ActionRow title="End assignment normally" description="Use when the official's term or work has concluded without misconduct."><button type="button" className={dangerButtonClassName} onClick={() => assignmentReasonAction("end")}><CalendarX aria-hidden="true" className="mr-2 size-4" />End assignment</button></ActionRow> : null}
-        {canRevoke ? <ActionRow title="Revoke assignment" description="Permanently end current authority and revoke active or suspended role grants."><button type="button" className={dangerButtonClassName} onClick={() => assignmentReasonAction("revoke")}><CircleX aria-hidden="true" className="mr-2 size-4" />Revoke assignment</button></ActionRow> : null}
-      </section>
+        {assignment.status === "ACTIVE" && canSuspend ? <ActionRow title="Suspend assignment" description="Temporarily remove authority while preserving the assignment for possible restoration."><button type="button" className={dangerButtonClassName} onClick={() => assignmentReasonAction("suspend")}><CirclePause aria-hidden="true" className="mr-2 size-4" />Suspend assignment</button></ActionRow> : null}
+        {assignment.status === "SUSPENDED" && canResume ? <ActionRow title="Resume assignment" description="The system will recheck account, identity, MFA, dates, and eligibility before restoring authority."><button type="button" className={secondaryButtonClassName} onClick={() => assignmentReasonAction("resume")}><RotateCcw aria-hidden="true" className="mr-2 size-4" />Resume assignment</button></ActionRow> : null}
+        {canEnd && canEndAssignment ? <ActionRow title="End assignment normally" description="Use when the official's term or work has concluded without misconduct."><button type="button" className={dangerButtonClassName} onClick={() => assignmentReasonAction("end")}><CalendarX aria-hidden="true" className="mr-2 size-4" />End assignment</button></ActionRow> : null}
+        {canRevoke && canRevokeAssignment ? <ActionRow title="Revoke assignment" description="Permanently end current authority and revoke active or suspended role grants."><button type="button" className={dangerButtonClassName} onClick={() => assignmentReasonAction("revoke")}><CircleX aria-hidden="true" className="mr-2 size-4" />Revoke assignment</button></ActionRow> : null}
+      </section> : null}
 
       {differences ? <DifferencesDialog differences={differences} onClose={() => setDifferences(null)} /> : null}
-      {grantTarget && references ? <RoleGrantDialog assignment={grantTarget} roles={references.roles} onClose={() => setGrantTarget(null)} onRequested={(receipt) => { setGrantTarget(null); setNotice(`Role grant requested. Request ID: ${receipt.id}. It is pending separate approval.`); }} /> : null}
-      {scopeTarget ? <ScopeReplacementDialog grant={scopeTarget} onClose={() => setScopeTarget(null)} onRequested={(receipt) => { setScopeTarget(null); setNotice(`Scope replacement requested. Request ID: ${receipt.id}. It is pending separate approval.`); }} /> : null}
-      {overrideTarget && references ? <PermissionOverrideDialog assignment={overrideTarget} permissions={references.permissions} onClose={() => setOverrideTarget(null)} onRequested={(receipt) => { setOverrideTarget(null); setNotice(`Permission override requested. Request ID: ${receipt.id}. It is pending separate approval.`); }} /> : null}
+      {canRequestRole && grantTarget && references ? <RoleGrantDialog assignment={grantTarget} roles={references.roles} onClose={() => setGrantTarget(null)} onRequested={(receipt) => { setGrantTarget(null); setNotice(`Role grant requested. Request ID: ${receipt.id}. It is pending separate approval.`); }} /> : null}
+      {canManageRoles && scopeTarget ? <ScopeReplacementDialog grant={scopeTarget} onClose={() => setScopeTarget(null)} onRequested={(receipt) => { setScopeTarget(null); setNotice(`Scope replacement requested. Request ID: ${receipt.id}. It is pending separate approval.`); }} /> : null}
+      {canRequestOverride && overrideTarget && references ? <PermissionOverrideDialog assignment={overrideTarget} permissions={references.permissions} onClose={() => setOverrideTarget(null)} onRequested={(receipt) => { setOverrideTarget(null); setNotice(`Permission override requested. Request ID: ${receipt.id}. It is pending separate approval.`); }} /> : null}
       <ReasonDialog action={reasonAction} onClose={() => setReasonAction(null)} />
     </div>
   );

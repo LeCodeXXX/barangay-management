@@ -4,16 +4,30 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ChevronRight, Menu } from "lucide-react";
+import {
+  ACCESS_CONTROL_PAGE_PERMISSIONS,
+  PERMISSIONS,
+  permissionsForStaffPath,
+  usePermissions,
+  type PermissionCode,
+} from "@/features/auth";
 import { HeaderClock } from "./header-clock";
+import { ReauthenticationDialog } from "./reauthentication-dialog";
 import { StaffAccountActions } from "./staff-account-actions";
 
 interface NavigationItem {
   label: string;
   href: string;
   exact?: boolean;
+  anyOf?: readonly PermissionCode[];
 }
 
-const navigation: Array<{ label: string; items: NavigationItem[] }> = [
+interface NavigationGroupDefinition {
+  label: string;
+  items: NavigationItem[];
+}
+
+const navigation: NavigationGroupDefinition[] = [
   {
     label: "Workspace",
     items: [
@@ -23,20 +37,20 @@ const navigation: Array<{ label: string; items: NavigationItem[] }> = [
   {
     label: "People",
     items: [
-      { label: "People directory", href: "/people", exact: true },
-      { label: "Registration requests", href: "/people/registrations" },
-      { label: "Resident updates", href: "/people/resident-updates" },
-      { label: "Identity verification", href: "/identity/verifications" },
-      { label: "Resident categories", href: "/people/classifications" },
-      { label: "Duplicate review", href: "/people/duplicates" },
+      { label: "People directory", href: "/people", exact: true, anyOf: [PERMISSIONS.PEOPLE_SEARCH_BASIC] },
+      { label: "Registration requests", href: "/people/registrations", anyOf: [PERMISSIONS.RESIDENT_REGISTRATION_REVIEW] },
+      { label: "Resident updates", href: "/people/resident-updates", anyOf: [PERMISSIONS.RESIDENT_UPDATE_REQUEST_REVIEW] },
+      { label: "Identity verification", href: "/identity/verifications", anyOf: [PERMISSIONS.IDENTITY_VERIFICATION_REVIEW] },
+      { label: "Resident categories", href: "/people/classifications", anyOf: [PERMISSIONS.CLASSIFICATION_MANAGE_DEFINITIONS] },
+      { label: "Duplicate review", href: "/people/duplicates", anyOf: [PERMISSIONS.PEOPLE_MERGE] },
     ],
   },
   {
     label: "Administration",
     items: [
-      { label: "Staff accounts", href: "/accounts" },
-      { label: "Access control", href: "/access-control" },
-      { label: "Audit log", href: "/audit" },
+      { label: "Staff accounts", href: "/accounts", anyOf: [PERMISSIONS.IDENTITY_ACCOUNT_ADMIN] },
+      { label: "Access control", href: "/access-control", anyOf: ACCESS_CONTROL_PAGE_PERMISSIONS },
+      { label: "Audit log", href: "/audit", anyOf: [PERMISSIONS.AUDIT_VIEW] },
     ],
   },
 ];
@@ -45,15 +59,15 @@ function isActive(pathname: string, item: NavigationItem): boolean {
   return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
-function Navigation({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
-  const activeGroup = navigation.find((group) => group.items.some((item) => isActive(pathname, item)))?.label;
+function Navigation({ groups, pathname, onNavigate }: { groups: NavigationGroupDefinition[]; pathname: string; onNavigate?: () => void }) {
+  const activeGroup = groups.find((group) => group.items.some((item) => isActive(pathname, item)))?.label;
   const [openGroups, setOpenGroups] = useState<Set<string>>(
     () => new Set(activeGroup ? [activeGroup] : ["Workspace"]),
   );
 
   return (
     <nav aria-label="Staff navigation" className="sidebar-scrollbar min-h-0 flex-1 overflow-y-auto px-3 py-5">
-      {navigation.map((group) => (
+      {groups.map((group) => (
         <NavigationGroup
           key={group.label}
           group={group}
@@ -79,7 +93,7 @@ function NavigationGroup({
   onToggle,
   onNavigate,
 }: {
-  group: { label: string; items: NavigationItem[] };
+  group: NavigationGroupDefinition;
   pathname: string;
   open: boolean;
   onToggle: () => void;
@@ -105,14 +119,23 @@ function NavigationGroup({
 
 export function StaffShell({ children, accountActions }: { children: React.ReactNode; accountActions?: React.ReactNode }) {
   const pathname = usePathname();
+  const permissions = usePermissions();
   const [mobileOpen, setMobileOpen] = useState(false);
   const renderedAccountActions = accountActions ?? <StaffAccountActions onNavigate={() => setMobileOpen(false)} />;
+  const visibleNavigation = navigation
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !item.anyOf || permissions.hasAnyPermission(item.anyOf)),
+    }))
+    .filter((group) => group.items.length > 0);
+  const requiredPermissions = permissionsForStaffPath(pathname);
+  const pageAllowed = !requiredPermissions || permissions.hasAnyPermission(requiredPermissions);
 
   return (
     <div className="min-h-screen bg-slate-50 lg:pl-[248px]">
       <aside className="fixed inset-y-0 left-0 z-40 hidden h-screen w-[248px] flex-col bg-green-900 text-white lg:flex">
         <Brand />
-        <Navigation pathname={pathname} />
+        {permissions.status === "ready" ? <Navigation groups={visibleNavigation} pathname={pathname} /> : <div className="flex-1" />}
         <div className="border-t border-green-800 p-3">
           {renderedAccountActions}
         </div>
@@ -123,7 +146,7 @@ export function StaffShell({ children, accountActions }: { children: React.React
           <button className="absolute inset-0 bg-slate-950/40" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
           <aside className="relative flex h-full w-[min(82vw,280px)] flex-col bg-green-900 text-white shadow-xl">
             <Brand />
-            <Navigation pathname={pathname} onNavigate={() => setMobileOpen(false)} />
+            {permissions.status === "ready" ? <Navigation groups={visibleNavigation} pathname={pathname} onNavigate={() => setMobileOpen(false)} /> : <div className="flex-1" />}
             <div className="border-t border-green-800 p-3">
               {renderedAccountActions}
             </div>
@@ -146,9 +169,27 @@ export function StaffShell({ children, accountActions }: { children: React.React
             <HeaderClock />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {requiredPermissions && permissions.status === "loading" ? (
+            <p role="status" className="text-sm text-slate-600">Checking page access…</p>
+          ) : requiredPermissions && (permissions.status === "unavailable" || !pageAllowed) ? (
+            <NoPageAccess unavailable={permissions.status === "unavailable"} />
+          ) : children}
+        </main>
       </div>
+      <ReauthenticationDialog />
     </div>
+  );
+}
+
+function NoPageAccess({ unavailable }: { unavailable: boolean }) {
+  return (
+    <section className="max-w-xl border-l-4 border-amber-400 bg-white px-4 py-3">
+      <h1 className="text-lg font-semibold text-slate-950">Access unavailable</h1>
+      <p className="mt-1 text-sm leading-6 text-slate-600">
+        {unavailable ? "Your page access could not be checked." : "You do not have access to this page."}
+      </p>
+    </section>
   );
 }
 

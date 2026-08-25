@@ -8,8 +8,11 @@ import { StatusBadge, dangerButtonClassName, secondaryButtonClassName } from "..
 
 type StatusAction = "suspend" | "disable" | "restore" | "close";
 
-export function AccountDetailsDialog({ account, onClose, onStatusAction, onMfaRecovery, onLink, onUnlink }: {
+export function AccountDetailsDialog({ account, canManageLinks, canRequireMfaRecovery, canViewSessions, onClose, onStatusAction, onMfaRecovery, onLink, onUnlink }: {
   account: ManagedAccount;
+  canManageLinks: boolean;
+  canRequireMfaRecovery: boolean;
+  canViewSessions: boolean;
   onClose: () => void;
   onStatusAction: (action: StatusAction) => void;
   onMfaRecovery: () => void;
@@ -45,16 +48,19 @@ export function AccountDetailsDialog({ account, onClose, onStatusAction, onMfaRe
               </Detail>
               <Detail label="Linked person">{activeLink ? personName(activeLink.person) : "Not linked"}</Detail>
               <Detail label="Link date">{activeLink?.linkedAt ? formatDateTime(activeLink.linkedAt) : "Not linked"}</Detail>
-              <Detail label="MFA"><StatusBadge value={account.mfaStatus} /></Detail>
+              <Detail label="MFA enrollment"><StatusBadge value={account.mfaStatus} /></Detail>
               <Detail label="Password">{account.mustChangePassword ? "Change required" : "Ready"}</Detail>
               <Detail label="Current assignments">{account._count.officialAssignments}</Detail>
               <Detail label="Sessions">{account._count.sessions}</Detail>
               <Detail label="Last login">{formatDateTime(account.lastLoginAt)}</Detail>
               <Detail label="Created">{formatDateTime(account.createdAt)}</Detail>
-              <Detail label="MFA recovery required">{account.recoveryRequiredAt ? formatDateTime(account.recoveryRequiredAt) : "No"}</Detail>
+              <Detail label="Forced MFA re-enrollment">{account.recoveryRequiredAt ? `Required since ${formatDateTime(account.recoveryRequiredAt)}` : "Not required"}</Detail>
               <Detail label="Status last changed">{formatDateTime(account.statusChangedAt)}</Detail>
               <Detail label="Account ID"><span className="font-mono text-xs" title={account.id}>{account.id}</span></Detail>
             </dl>
+            <p className="mt-4 rounded-md bg-slate-50 px-3 py-2 text-sm leading-6 text-slate-600">
+              Role-level MFA requirements are shown in the official assignment review. They are separate from forced MFA re-enrollment.
+            </p>
             {account.statusReason ? <p className="mt-4 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600"><span className="font-medium text-slate-800">Latest status reason:</span> {account.statusReason}</p> : null}
           </section>
 
@@ -62,13 +68,13 @@ export function AccountDetailsDialog({ account, onClose, onStatusAction, onMfaRe
             <h3 className="font-semibold text-slate-950">Account actions</h3>
             <p className="mt-1 text-sm text-slate-600">Security actions revoke active sessions. Official assignments must be managed separately.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <ActionLink href={`/accounts/${account.id}/sessions`} icon={List} label={`Sessions (${account._count.sessions})`} description="Review current and revoked sessions." />
-              {!activeLink && account.status === "ACTIVE" && account.identityStatus === "VERIFIED" ? <ActionButton icon={Link2} label="Link person" description="Link this account using a verified identity case." onClick={onLink} /> : null}
-              {activeLink ? <ActionButton icon={Unlink} label="Unlink person" description={canUnlink ? "Revoke the account-person link." : "End current official assignments before unlinking."} onClick={onUnlink} disabled={!canUnlink} danger /> : null}
+              {canViewSessions ? <ActionLink href={`/accounts/${account.id}/sessions`} icon={List} label={`Sessions (${account._count.sessions})`} description="Review current and revoked sessions." /> : null}
+              {canManageLinks && !activeLink && account.status === "ACTIVE" && account.identityStatus === "VERIFIED" ? <ActionButton icon={Link2} label="Link person" description="Link this account using a verified identity case." onClick={onLink} /> : null}
+              {canManageLinks && activeLink ? <ActionButton icon={Unlink} label="Unlink person" description={canUnlink ? "Revoke the account-person link." : "End current official assignments before unlinking."} onClick={onUnlink} disabled={!canUnlink} danger /> : null}
               {account.status === "ACTIVE" ? <ActionButton icon={CirclePause} label="Suspend account" description="Temporarily stop account access." onClick={() => onStatusAction("suspend")} /> : null}
               {(["PENDING_VERIFICATION", "ACTIVE", "SUSPENDED"] as AccountStatus[]).includes(account.status) ? <ActionButton icon={Ban} label="Disable account" description="Disable sign-in until the account is restored." onClick={() => onStatusAction("disable")} danger /> : null}
               {(["SUSPENDED", "DISABLED"] as AccountStatus[]).includes(account.status) ? <ActionButton icon={RotateCcw} label="Restore account" description="Restore eligible verified account access." onClick={() => onStatusAction("restore")} /> : null}
-              {account.status !== "CLOSED" && account.mfaStatus !== "RECOVERY_REQUIRED" ? <ActionButton icon={ShieldAlert} label="Require MFA recovery" description="Revoke sessions and require fresh MFA enrollment." onClick={onMfaRecovery} danger /> : null}
+              {canRequireMfaRecovery && account.status !== "CLOSED" && account.mfaStatus !== "RECOVERY_REQUIRED" ? <ActionButton icon={ShieldAlert} label="Force MFA re-enrollment" description="Emergency reset: revoke sessions and require a new MFA setup." onClick={onMfaRecovery} danger /> : null}
               {account.status !== "CLOSED" ? <ActionButton icon={CircleX} label="Close account" description="Permanently close this account when no current assignment remains." onClick={() => onStatusAction("close")} danger /> : null}
             </div>
           </section>

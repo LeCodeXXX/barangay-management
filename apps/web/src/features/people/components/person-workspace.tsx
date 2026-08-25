@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ClipboardCheck, FilePenLine, History, UserPlus, UserRoundPlus } from "lucide-react";
+import { PermissionGate, PERMISSIONS } from "@/features/auth";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { PersonDetail } from "../types";
 import { formatDate, personDisplayName } from "../utils";
@@ -52,9 +53,9 @@ export function PersonWorkspace({ personId }: { personId: string }) {
         backHref="/people"
         actions={(
           <>
-            {person.status === "ACTIVE" ? <Link href={`/people/${person.id}/edit`} className={secondaryButtonClass}><FilePenLine aria-hidden="true" className="mr-2 size-4" />Direct correction</Link> : null}
-            {person.status === "ACTIVE" && !activeResident ? <Link href={`/people/${person.id}/resident-registration`} className={primaryButtonClass}><UserPlus aria-hidden="true" className="mr-2 size-4" />Register resident</Link> : null}
-            {person.status === "ACTIVE" && activeResident ? <Link href={`/people/${person.id}/resident-update`} className={primaryButtonClass}><UserRoundPlus aria-hidden="true" className="mr-2 size-4" />Request update</Link> : null}
+            {person.status === "ACTIVE" ? <PermissionGate permission={PERMISSIONS.PEOPLE_UPDATE}><Link href={`/people/${person.id}/edit`} className={secondaryButtonClass}><FilePenLine aria-hidden="true" className="mr-2 size-4" />Direct correction</Link></PermissionGate> : null}
+            {person.status === "ACTIVE" && !activeResident ? <PermissionGate permission={PERMISSIONS.RESIDENT_REGISTRATION_CREATE}><Link href={`/people/${person.id}/resident-registration`} className={primaryButtonClass}><UserPlus aria-hidden="true" className="mr-2 size-4" />Register resident</Link></PermissionGate> : null}
+            {person.status === "ACTIVE" && activeResident ? <PermissionGate permission={PERMISSIONS.RESIDENT_UPDATE_REQUEST_CREATE}><Link href={`/people/${person.id}/resident-update`} className={primaryButtonClass}><UserRoundPlus aria-hidden="true" className="mr-2 size-4" />Request update</Link></PermissionGate> : null}
           </>
         )}
       />
@@ -63,14 +64,14 @@ export function PersonWorkspace({ personId }: { personId: string }) {
         <div className="mb-5"><Notice kind="warning" title="Merged alias record">This record is an alias. New work must use <Link className="font-semibold underline" href={`/people/${person.mergedInto.id}`}>{personDisplayName(person.mergedInto)}</Link>.</Notice></div>
       ) : null}
       {!hasSensitiveProjection ? (
-        <div className="mb-5"><Notice kind="warning" title="Limited record view">Your current authority allows basic person lookup, but not the sensitive demographic, address, or household projection.</Notice></div>
+        <div className="mb-5"><Notice kind="warning" title="Limited access">You do not have access to sensitive person details.</Notice></div>
       ) : null}
 
       <Section
         title="Overview"
         description="Core person identity and residency status."
         featured
-        actions={<div className="flex flex-wrap gap-2"><Link href={`/people/duplicates?sourcePersonId=${person.id}`} className={secondaryButtonClass}><ClipboardCheck aria-hidden="true" className="mr-2 size-4" />Review as duplicate</Link><Link href={`/audit?subjectPersonId=${person.id}`} className={secondaryButtonClass}><History aria-hidden="true" className="mr-2 size-4" />Audit history</Link></div>}
+        actions={<div className="flex flex-wrap gap-2"><PermissionGate permission={PERMISSIONS.PEOPLE_MERGE}><Link href={`/people/duplicates?sourcePersonId=${person.id}`} className={secondaryButtonClass}><ClipboardCheck aria-hidden="true" className="mr-2 size-4" />Review as duplicate</Link></PermissionGate><PermissionGate permission={PERMISSIONS.AUDIT_VIEW}><Link href={`/audit?subjectPersonId=${person.id}`} className={secondaryButtonClass}><History aria-hidden="true" className="mr-2 size-4" />Audit history</Link></PermissionGate></div>}
       >
         <div className="mb-5 flex flex-wrap gap-2"><StatusBadge status={person.status} />{person.residentProfile ? <StatusBadge status={`RESIDENT_${person.residentProfile.status}`} /> : null}</div>
         <DefinitionList highlighted items={[
@@ -91,11 +92,11 @@ export function PersonWorkspace({ personId }: { personId: string }) {
 
       {hasSensitiveProjection ? <ResidencyPanel person={person} onChanged={load} /> : null}
       {person.householdMemberships !== undefined ? <HouseholdPanel person={person} onChanged={load} /> : null}
-      {!activeResident ? <ResidencyAssessmentsPanel personId={person.id} canAssess={person.status === "ACTIVE"} /> : null}
-      <ContactsPanel personId={person.id} />
-      <ClassificationsPanel personId={person.id} />
-      {person.status === "ACTIVE" ? <PersonIdentityPanel personId={person.id} /> : null}
-      {activeResident ? <StaffAccountProvisioningPanel personId={person.id} /> : null}
+      {!activeResident ? <PermissionGate permission={PERMISSIONS.RESIDENCY_ASSESSMENT_REVIEW}><ResidencyAssessmentsPanel personId={person.id} canAssess={person.status === "ACTIVE"} /></PermissionGate> : null}
+      <PermissionGate permission={PERMISSIONS.PEOPLE_CONTACT_MANAGE}><ContactsPanel personId={person.id} /></PermissionGate>
+      <PermissionGate permission={PERMISSIONS.CLASSIFICATION_ASSIGN}><ClassificationsPanel personId={person.id} /></PermissionGate>
+      {person.status === "ACTIVE" ? <PermissionGate permission={PERMISSIONS.IDENTITY_VERIFICATION_REVIEW}><PersonIdentityPanel personId={person.id} /></PermissionGate> : null}
+      {activeResident ? <PermissionGate permission={PERMISSIONS.IDENTITY_PROVISION_STAFF_ACCOUNT}><StaffAccountProvisioningPanel personId={person.id} /></PermissionGate> : null}
     </div>
   );
 }

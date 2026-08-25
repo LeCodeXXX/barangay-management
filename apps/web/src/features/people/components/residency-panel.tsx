@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useConfirm } from "@/components/ui";
+import { PERMISSIONS, usePermissions } from "@/features/auth";
 import { getPeopleError, peopleApi, PeopleApiError } from "../services/people-api";
 import type { HouseholdRelationship, PersonDetail } from "../types";
 import { formatAddress, optionalText, todayDateInput } from "../utils";
@@ -20,6 +21,8 @@ import {
 
 export function ResidencyPanel({ person, onChanged }: { person: PersonDetail; onChanged: () => Promise<void> }) {
   const confirm = useConfirm();
+  const permissions = usePermissions();
+  const canManage = permissions.hasPermission(PERMISSIONS.RESIDENT_LIFECYCLE_MANAGE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<PeopleApiError | null>(null);
   const [message, setMessage] = useState("");
@@ -80,7 +83,7 @@ export function ResidencyPanel({ person, onChanged }: { person: PersonDetail; on
     <Section
       title="Residency"
       description="Residency lifecycle actions preserve prior periods, addresses, and household history."
-      actions={activeResident ? (
+      actions={activeResident && canManage ? (
         <ActionPanel summary="End current residency" danger>
           <form className="space-y-4" onSubmit={endResidency}>
             <label><span className={labelClass}>Effective date</span><input className={inputClass} name="endedAt" type="date" max={todayDateInput()} defaultValue={todayDateInput()} required /></label>
@@ -101,7 +104,7 @@ export function ResidencyPanel({ person, onChanged }: { person: PersonDetail; on
         { label: "Address verification", value: currentAddress?.verificationStatus },
       ]} />
       <div className="mt-4">
-        {person.residentProfile && !activeResident && person.status === "ACTIVE" ? (
+        {canManage && person.residentProfile && !activeResident && person.status === "ACTIVE" ? (
           <ActionPanel summary="Reactivate returning resident">
             <form className="space-y-4" onSubmit={reactivate}>
               <label><span className={labelClass}>New residency start date</span><input className={inputClass} name="startedAt" type="date" max={todayDateInput()} defaultValue={todayDateInput()} required /></label>

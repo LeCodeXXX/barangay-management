@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useConfirm } from "@/components/ui";
+import { PERMISSIONS, usePermissions } from "@/features/auth";
 import { getPeopleError, peopleApi, PeopleApiError } from "../services/people-api";
 import type { Household, HouseholdRelationship, PersonDetail } from "../types";
 import { formatAddress, formatDate, personDisplayName, todayDateInput } from "../utils";
@@ -23,6 +24,8 @@ import {
 
 export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; onChanged: () => Promise<void> }) {
   const confirm = useConfirm();
+  const permissions = usePermissions();
+  const canManage = permissions.hasPermission(PERMISSIONS.HOUSEHOLD_MANAGE);
   const membership = person.householdMemberships?.[0];
   const [household, setHousehold] = useState<Household | null>(null);
   const [loading, setLoading] = useState(Boolean(membership));
@@ -175,8 +178,8 @@ export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; on
       {loading ? <LoadingState label="Loading household" /> : null}
       {!loading && !membership && !household && !error ? (
         <div className="space-y-3">
-          <EmptyState title="No active household membership" description="Join a known active household or create a new one with this person as its head." />
-          <div className="grid gap-3 lg:grid-cols-2">
+          <EmptyState title="No active household membership" description={canManage ? "Join a known active household or create a new one with this person as its head." : "This person has no active household membership."} />
+          {canManage ? <div className="grid gap-3 lg:grid-cols-2">
             <ActionPanel summary="Join an existing household">
               <form className="space-y-4" onSubmit={join}>
                 <label><span className={labelClass}>Household ID</span><input className={inputClass} name="householdId" required placeholder="UUID" /></label>
@@ -193,7 +196,7 @@ export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; on
                 <button className={primaryButtonClass} disabled={busy}>Create household</button>
               </form>
             </ActionPanel>
-          </div>
+          </div> : null}
         </div>
       ) : null}
       {!loading && household ? (
@@ -201,23 +204,23 @@ export function HouseholdPanel({ person, onChanged }: { person: PersonDetail; on
           {!membership ? <Notice kind="warning">This person is no longer a current member. The household remains open here so its post-relocation, archival, or restoration workflow can be completed; restoration does not recreate membership.</Notice> : null}
           <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-start sm:justify-between">
             <div><div className="flex items-center gap-2"><p className="font-semibold text-slate-950">Household {household.householdNumber}</p><StatusBadge status={household.status} /></div><p className="mt-1 text-sm text-slate-600">{formatAddress(household.address)}</p></div>
-            <button className={secondaryButtonClass} disabled={busy} type="button" onClick={() => void loadHistory()}>Address history</button>
+            {canManage ? <button className={secondaryButtonClass} disabled={busy} type="button" onClick={() => void loadHistory()}>Address history</button> : null}
           </div>
           {history ? <AddressHistory items={history} /> : null}
           <div>
             <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="font-semibold text-slate-900">Current members</h3>
-              <HouseholdActions household={household} busy={busy} onAddMember={addMember} onTransferHead={transferHead} onRelocate={relocate} onLifecycle={lifecycle} />
+              {canManage ? <HouseholdActions household={household} busy={busy} onAddMember={addMember} onTransferHead={transferHead} onRelocate={relocate} onLifecycle={lifecycle} /> : null}
             </div>
             <ul className="divide-y divide-slate-200 border-y border-slate-200">
               {household.members.map((member) => (
                 <li key={member.id} className="py-3">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div><p className="font-medium text-slate-900">{personDisplayName(member.person)}</p><p className="text-xs text-slate-500">{member.relationshipToHead.replaceAll("_", " ")} · Joined {formatDate(member.joinedAt)}</p></div>
-                    <div className="flex flex-wrap gap-2">
+                    {canManage ? <div className="flex flex-wrap gap-2">
                       {member.relationshipToHead !== "HEAD" ? <MemberRelationship memberId={member.id} busy={busy} onSubmit={memberAction} /> : null}
                       <EndMember memberId={member.id} busy={busy} onSubmit={memberAction} />
-                    </div>
+                    </div> : null}
                   </div>
                 </li>
               ))}

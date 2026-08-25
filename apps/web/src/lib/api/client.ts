@@ -60,10 +60,13 @@ export async function backendRequest<T>(
     cache: "no-store",
   });
   const payload = await readJson(response);
+  const failure = payload as ApiErrorPayload | undefined;
 
-  if (response.status === 401) notifySessionExpired();
+  if (response.status === 401) notifySessionExpired("session-expired");
+  if (response.status === 403 && failure?.error?.code === "MFA_REQUIRED") {
+    notifySessionExpired("mfa-required");
+  }
   if (!response.ok) {
-    const failure = payload as ApiErrorPayload | undefined;
     throw new BrowserApiError(
       failure?.error?.message ?? "The request could not be completed.",
       response.status,

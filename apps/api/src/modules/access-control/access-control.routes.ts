@@ -78,6 +78,9 @@ const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
+const assignmentListSchema = paginationSchema.extend({
+  view: z.enum(["current", "history"]).default("current"),
+});
 const changeRequestQuerySchema = paginationSchema.extend({
   status: z.enum(["PENDING", "APPROVED", "REJECTED", "CANCELLED"]).optional(),
 });
@@ -92,6 +95,13 @@ export async function registerAccessControlRoutes(
 ): Promise<void> {
   const authenticate = requireAuthentication(identityService);
   const protectedBy = (permission: string) => [authenticate, requirePermission(authorizationService, permission)];
+
+  app.get("/access-control/current-permissions", {
+    preHandler: authenticate,
+  }, async (request) => ({
+    permissionCodes: await authorizationService.listAvailablePermissionCodes(request.auth!.accountId),
+    mfaVerified: request.auth!.mfaVerified,
+  }));
 
   app.get("/access-control/positions", {
     preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_MANAGE_POSITIONS),
@@ -150,8 +160,8 @@ export async function registerAccessControlRoutes(
   app.get("/access-control/official-assignments", {
     preHandler: protectedBy(PERMISSIONS.ACCESS_CONTROL_VIEW_ASSIGNMENTS),
   }, async (request) => {
-    const query = paginationSchema.parse(request.query);
-    return service.listAssignments(query.page, query.pageSize);
+    const query = assignmentListSchema.parse(request.query);
+    return service.listAssignments(query.page, query.pageSize, query.view);
   });
 
   app.get("/access-control/official-assignments/:assignmentId", {

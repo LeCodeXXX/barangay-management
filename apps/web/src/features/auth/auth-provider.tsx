@@ -18,9 +18,12 @@ import {
   refreshSession,
 } from "./auth-api";
 import type { AuthState, AuthenticatedState, ChangePasswordInput, LoginCredentials } from "./types";
-import { SESSION_EXPIRED_EVENT } from "./session-events";
+import { SESSION_EXPIRED_EVENT, type ReauthenticationReason } from "./session-events";
 
 interface AuthContextValue extends AuthState {
+  reauthenticationRequired: boolean;
+  mfaEnrollmentRequired: boolean;
+  continueToMfaEnrollment(): void;
   login(credentials: LoginCredentials): Promise<AuthenticatedState>;
   logout(): Promise<void>;
   changePassword(input: ChangePasswordInput): Promise<void>;
@@ -38,13 +41,26 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>(initialState);
+  const [reauthenticationRequired, setReauthenticationRequired] = useState(false);
+  const [mfaEnrollmentRequired, setMfaEnrollmentRequired] = useState(false);
   const operationId = useRef(0);
+  const statusRef = useRef(state.status);
+  const mfaVerifiedRef = useRef(state.mfaVerified);
+
+  useEffect(() => {
+    statusRef.current = state.status;
+    mfaVerifiedRef.current = state.mfaVerified;
+  }, [state.mfaVerified, state.status]);
 
   const restore = useCallback(async () => {
     const currentOperation = ++operationId.current;
     try {
       const restoredState = await getSessionStatus();
-      if (operationId.current === currentOperation) setState(restoredState);
+      if (operationId.current === currentOperation) {
+        setState(restoredState);
+        setReauthenticationRequired(false);
+        setMfaEnrollmentRequired(false);
+      }
     } catch (error) {
       if (operationId.current !== currentOperation) return;
       setState({
@@ -74,18 +90,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    function markSessionExpired() {
+    function handleAuthenticationInterruption(event: Event) {
       ++operationId.current;
+      if (statusRef.current === "authenticated") {
+        if (reauthenticationReason(event) === "mfa-required" && !mfaVerifiedRef.current) {
+          setReauthenticationRequired(false);
+          setMfaEnrollmentRequired(true);
+          return;
+        }
+        setMfaEnrollmentRequired(false);
+        setReauthenticationRequired(true);
+        return;
+      }
       setState({ status: "unauthenticated", mustChangePassword: false, mfaVerified: false });
     }
-    window.addEventListener(SESSION_EXPIRED_EVENT, markSessionExpired);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, markSessionExpired);
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleAuthenticationInterruption);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleAuthenticationInterruption);
   }, []);
 
   const login = useCallback(async (credentials: LoginCredentials) => {
     ++operationId.current;
     const authenticatedState = await loginSession(credentials);
     setState(authenticatedState);
+    setReauthenticationRequired(false);
+    setMfaEnrollmentRequired(false);
     return authenticatedState;
   }, []);
 
@@ -95,6 +123,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await logoutSession();
     } finally {
       setState({ status: "unauthenticated", mustChangePassword: false, mfaVerified: false });
+      setReauthenticationRequired(false);
+      setMfaEnrollmentRequired(false);
     }
   }, []);
 
@@ -102,25 +132,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ++operationId.current;
     await changePasswordRequest(input);
     setState({ status: "unauthenticated", mustChangePassword: false, mfaVerified: false });
+    setReauthenticationRequired(false);
+    setMfaEnrollmentRequired(false);
   }, []);
 
   const refresh = useCallback(async () => {
     const currentOperation = ++operationId.current;
     const authenticatedState = await refreshSession();
-    if (operationId.current === currentOperation) setState(authenticatedState);
+    if (operationId.current === currentOperation) {
+      setState(authenticatedState);
+      setReauthenticationRequired(false);
+      setMfaEnrollmentRequired(false);
+    }
     return authenticatedState;
+  }, []);
+
+  const continueToMfaEnrollment = useCallback(() => {
+    setMfaEnrollmentRequired(false);
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
     ...state,
+    reauthenticationRequired,
+    mfaEnrollmentRequired,
+    continueToMfaEnrollment,
     login,
     logout,
     changePassword,
     refresh,
     restore,
-  }), [state, login, logout, changePassword, refresh, restore]);
+  }), [state, reauthenticationRequired, mfaEnrollmentRequired, continueToMfaEnrollment, login, logout, changePassword, refresh, restore]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+function reauthenticationReason(event: Event): ReauthenticationReason {
+  if (event instanceof CustomEvent && event.detail?.reason === "mfa-required") return "mfa-required";
+  return "session-expired";
 }
 
 export function useAuth(): AuthContextValue {

@@ -59,18 +59,18 @@ export function StatusBadge({ value }: { value: string }) {
 export function ErrorMessage({ error }: { error: unknown }) {
   const apiError = error instanceof AdministrationApiError ? error : null;
   const title = apiError?.status === 403
-    ? "Permission denied"
+    ? "No access"
     : apiError?.status === 409
       ? "The action could not be applied"
       : "Something went wrong";
   const message = apiError?.status === 403
-    ? "Your current staff authority does not allow this operation."
+    ? "You do not have access to this feature."
     : apiError?.message ?? "Please try again. If the problem continues, contact the system administrator.";
   return (
     <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
       <p className="font-semibold">{title}</p>
       <p className="mt-1 leading-5">{message}</p>
-      {apiError?.code && <p className="mt-2 text-xs text-red-700">Reference: {apiError.code}</p>}
+      {apiError?.code && apiError.status !== 403 ? <p className="mt-2 text-xs text-red-700">Reference: {apiError.code}</p> : null}
     </div>
   );
 }

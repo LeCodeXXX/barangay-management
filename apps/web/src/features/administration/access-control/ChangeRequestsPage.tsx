@@ -3,7 +3,6 @@
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
-import { useConfirm } from "@/components/ui";
 import { administrationApi } from "../api";
 import { formatDateTime, shortId, titleFromCode } from "../format";
 import type { AccessChangeRequest, AccessChangeStatus, PaginatedResponse } from "../types";
@@ -26,7 +25,6 @@ import {
 const statuses: AccessChangeStatus[] = ["PENDING", "APPROVED", "REJECTED", "CANCELLED"];
 
 export function ChangeRequestsPage() {
-  const confirm = useConfirm();
   const [status, setStatus] = useState<AccessChangeStatus | undefined>("PENDING");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<PaginatedResponse<AccessChangeRequest> | null>(null);

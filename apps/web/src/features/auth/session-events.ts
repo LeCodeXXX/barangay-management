@@ -2,6 +2,8 @@
 
 export const SESSION_EXPIRED_EVENT = "barangay:session-expired";
 
-export function notifySessionExpired(): void {
-  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+export type ReauthenticationReason = "session-expired" | "mfa-required";
+
+export function notifySessionExpired(reason: ReauthenticationReason = "session-expired"): void {
+  window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { reason } }));
 }

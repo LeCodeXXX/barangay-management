@@ -1,4 +1,4 @@
-import type { ScopeType } from "@prisma/client";
+import type { OfficialAssignmentStatus, ScopeType } from "@prisma/client";
 import { AuditService } from "../audit/audit.service.js";
 import { ConflictError, NotFoundError } from "../../shared/errors/application-error.js";
 import { AccessControlRepository } from "./access-control.repository.js";
@@ -74,12 +74,24 @@ export class AccessControlService {
     return this.repository.listPermissions();
   }
 
-  async listAssignments(page: number, pageSize: number) {
+  async listAssignments(page: number, pageSize: number, view: "current" | "history" = "current") {
+    const now = new Date();
+    const statuses: OfficialAssignmentStatus[] = view === "history"
+      ? ["ENDED", "EXPIRED", "REVOKED"]
+      : ["PENDING", "ACTIVE", "SUSPENDED"];
     const [items, total] = await Promise.all([
-      this.repository.listAssignments(page, pageSize),
-      this.repository.prisma.officialAssignment.count(),
+      this.repository.listAssignments(page, pageSize, statuses),
+      this.repository.prisma.officialAssignment.count({ where: { status: { in: statuses } } }),
     ]);
-    return { items, page, pageSize, total };
+    return {
+      items: items.map((assignment) => ({
+        ...assignment,
+        effectiveStatus: assignment.status === "ACTIVE" && assignment.startAt > now ? "SCHEDULED" : assignment.status,
+      })),
+      page,
+      pageSize,
+      total,
+    };
   }
 
   async getAssignmentReview(assignmentId: string, actorAccountId: string) {

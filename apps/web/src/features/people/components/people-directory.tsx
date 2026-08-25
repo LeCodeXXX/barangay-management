@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Copy, Eye, Plus, Search, X } from "lucide-react";
+import { PermissionGate, PERMISSIONS } from "@/features/auth";
 import { getPeopleError, peopleApi, type PeopleApiError } from "../services/people-api";
 import type { PaginatedResponse, PersonSummary } from "../types";
 import { formatDate, personDisplayName } from "../utils";
@@ -54,8 +55,8 @@ export function PeopleDirectory({ initialQuery, initialPage }: { initialQuery: s
         description="Search resident and non-resident person records. Sensitive fields are shown only when your assigned authority permits them."
         actions={(
           <>
-            <Link href="/people/duplicates" className={secondaryButtonClass}><Copy aria-hidden="true" className="mr-2 size-4" />Review duplicates</Link>
-            <Link href="/people/new" className={primaryButtonClass}><Plus aria-hidden="true" className="mr-2 size-4" />Add person</Link>
+            <PermissionGate permission={PERMISSIONS.PEOPLE_MERGE}><Link href="/people/duplicates" className={secondaryButtonClass}><Copy aria-hidden="true" className="mr-2 size-4" />Review duplicates</Link></PermissionGate>
+            <PermissionGate permission={PERMISSIONS.PEOPLE_CREATE}><Link href="/people/new" className={primaryButtonClass}><Plus aria-hidden="true" className="mr-2 size-4" />Add person</Link></PermissionGate>
           </>
         )}
       />
@@ -88,7 +89,7 @@ export function PeopleDirectory({ initialQuery, initialPage }: { initialQuery: s
         <EmptyState
           title={initialQuery ? "No matching people" : "No people records yet"}
           description={initialQuery ? "Check the spelling or try a broader name search." : "Create the first person record to begin staff-assisted intake."}
-          action={<Link href="/people/new" className={primaryButtonClass}>Add person</Link>}
+          action={<PermissionGate permission={PERMISSIONS.PEOPLE_CREATE}><Link href="/people/new" className={primaryButtonClass}>Add person</Link></PermissionGate>}
         />
       ) : null}
       {!loading && !error && data?.items.length ? (

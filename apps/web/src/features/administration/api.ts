@@ -4,6 +4,7 @@ import type {
   AccessChangeStatus,
   AccountSession,
   AccountStatus,
+  AssignmentListView,
   AssignmentRoleInput,
   AuditEvent,
   ManagedAccount,
@@ -127,9 +128,9 @@ export const administrationApi = {
     );
   },
 
-  listAssignments(page: number, pageSize = 25) {
+  listAssignments(page: number, view: AssignmentListView = "current", pageSize = 25) {
     return request<PaginatedResponse<OfficialAssignment>>(
-      `access-control/official-assignments${queryString({ page, pageSize })}`,
+      `access-control/official-assignments${queryString({ page, pageSize, view })}`,
       {}, parsePaginated,
     );
   },

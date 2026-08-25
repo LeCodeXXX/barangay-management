@@ -97,18 +97,7 @@ export function RolesPage() {
                 <button type="button" className={secondaryButtonClassName} onClick={() => changeActive(role)}>{role.active ? "Deactivate" : "Reactivate"}</button>
               </div>
             </div>
-            <div className="mt-4 border-t border-slate-100 pt-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Current permissions ({role.permissions.length})</p>
-              {role.permissions.length ? (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {role.permissions.map(({ effect, permission }) => (
-                    <span key={permission.id} className={`rounded-md border px-2 py-1 text-xs ${effect === "DENY" ? "border-red-200 bg-red-50 text-red-800" : "border-slate-200 bg-slate-50 text-slate-700"}`}>
-                      {effect === "DENY" ? "Deny " : ""}{permission.code}
-                    </span>
-                  ))}
-                </div>
-              ) : <p className="mt-2 text-sm text-slate-500">No permissions assigned.</p>}
-            </div>
+            <p className="mt-3 text-sm text-slate-600">{role.permissions.length} {role.permissions.length === 1 ? "permission" : "permissions"} assigned</p>
           </Panel>
         ))}
       </div>

@@ -11,6 +11,7 @@ export type PermissionEffect = "ALLOW" | "DENY";
 export type RiskLevel = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 export type ScopeType = "BARANGAY" | "PUROK" | "PROGRAM" | "COMMITTEE" | "MODULE" | "RECORD" | "SHIFT";
 export type AssignmentStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "ENDED" | "REVOKED" | "EXPIRED";
+export type AssignmentListView = "current" | "history";
 export type AssignmentRoleStatus = "ACTIVE" | "SUSPENDED" | "ENDED" | "REVOKED" | "EXPIRED";
 export type AccessChangeStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
 
@@ -117,6 +118,7 @@ export interface AssignmentRole {
 export interface OfficialAssignment {
   id: string;
   status: AssignmentStatus;
+  effectiveStatus?: AssignmentStatus | "SCHEDULED";
   startAt: string;
   endAt: string | null;
   person: PersonSummary;

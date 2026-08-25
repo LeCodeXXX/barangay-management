@@ -1,10 +1,12 @@
 import { StaffShell } from "@/components/layout/staff-shell";
-import { RequireAuth } from "@/features/auth";
+import { PermissionProvider, RequireAuth } from "@/features/auth";
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
   return (
     <RequireAuth fallback={<StaffSessionLoading />}>
-      <StaffShell>{children}</StaffShell>
+      <PermissionProvider>
+        <StaffShell>{children}</StaffShell>
+      </PermissionProvider>
     </RequireAuth>
   );
 }

@@ -3,6 +3,7 @@
 import { Eye } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { PERMISSIONS, usePermissions } from "@/features/auth";
 import { administrationApi } from "../api";
 import { formatDateTime, personName, titleFromCode } from "../format";
 import type { AccountStatus, ManagedAccount, PaginatedResponse } from "../types";
@@ -27,6 +28,7 @@ import { AccountDetailsDialog } from "./AccountDetailsDialog";
 const statuses: AccountStatus[] = ["PENDING_VERIFICATION", "ACTIVE", "SUSPENDED", "DISABLED", "CLOSED"];
 
 export function AccountsPage() {
+  const permissions = usePermissions();
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawStatus = searchParams.get("status");
@@ -82,9 +84,9 @@ export function AccountsPage() {
   function openMfaRecovery(account: ManagedAccount) {
     setDetailTarget(null);
     setAction({
-      title: "Require MFA recovery",
-      description: "This immediately revokes the account’s active sessions. The staff member must complete clean MFA enrollment before privileged access is restored.",
-      confirmLabel: "Require recovery",
+      title: "Force MFA re-enrollment",
+      description: "This emergency reset is separate from a role's MFA requirement. It immediately revokes active sessions and requires the staff member to set up MFA again.",
+      confirmLabel: "Force re-enrollment",
       destructive: true,
       onConfirm: async (reason) => {
         await administrationApi.requireMfaRecovery(account.id, reason);
@@ -148,6 +150,9 @@ export function AccountsPage() {
       {detailTarget ? (
         <AccountDetailsDialog
           account={detailTarget}
+          canManageLinks={permissions.hasPermission(PERMISSIONS.IDENTITY_MANAGE_ACCOUNT_LINK)}
+          canRequireMfaRecovery={permissions.hasPermission(PERMISSIONS.IDENTITY_MFA_RECOVERY_ADMIN)}
+          canViewSessions={permissions.hasPermission(PERMISSIONS.IDENTITY_SESSION_ADMIN)}
           onClose={() => setDetailTarget(null)}
           onStatusAction={(nextAction) => openStatusAction(detailTarget, nextAction)}
           onMfaRecovery={() => openMfaRecovery(detailTarget)}

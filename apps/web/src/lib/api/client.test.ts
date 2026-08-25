@@ -73,6 +73,27 @@ describe("browser API client", () => {
     window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
   });
 
+  it("requires reauthentication when fresh MFA has expired", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({
+      error: {
+        code: "MFA_REQUIRED",
+        message: "Fresh multi-factor authentication is required for this action.",
+      },
+    }, 403));
+    vi.stubGlobal("fetch", fetchMock);
+    const onSessionExpired = vi.fn();
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+
+    await expect(backendRequest("people/person-1")).rejects.toEqual(expect.objectContaining({
+      status: 403,
+      code: "MFA_REQUIRED",
+    }));
+
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    expect((onSessionExpired.mock.calls[0][0] as CustomEvent).detail).toEqual({ reason: "mfa-required" });
+    window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+  });
+
   it("validates object, array, and paginated response shapes", () => {
     expect(parseObjectResponse<{ id: string }>({ id: "1" })).toEqual({ id: "1" });
     expect(parseArrayResponse<string>(["one"])).toEqual(["one"]);

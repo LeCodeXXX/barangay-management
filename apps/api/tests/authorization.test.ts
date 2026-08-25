@@ -59,6 +59,23 @@ test("high-risk permissions require a fresh MFA-backed session", async () => {
   assert.equal(result.mfaRequired, true);
 });
 
+test("lists scoped permissions for UI visibility without treating stale MFA as missing authority", async () => {
+  const service = new AuthorizationService(source([assignment()]));
+  const codes = await service.listAvailablePermissionCodes("account");
+  assert.deepEqual(codes, ["PEOPLE_RECORD_SEARCH_BASIC", "PEOPLE_RECORD_UPDATE"]);
+});
+
+test("omits explicitly denied permissions from the UI permission summary", async () => {
+  const service = new AuthorizationService(source([assignment([{
+    effect: "DENY",
+    scopeType: "BARANGAY",
+    scopeValue: "CURRENT",
+    permission: { code: "PEOPLE_RECORD_UPDATE", riskLevel: "HIGH" },
+  }])]));
+  const codes = await service.listAvailablePermissionCodes("account");
+  assert.deepEqual(codes, ["PEOPLE_RECORD_SEARCH_BASIC"]);
+});
+
 test("an explicit deny override wins over role grants", async () => {
   const service = new AuthorizationService(source([assignment([{
     effect: "DENY",

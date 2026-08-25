@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useConfirm } from "@/components/ui";
+import { PERMISSIONS, usePermissions } from "@/features/auth";
 import {
   ActionPanel,
   DefinitionList,
@@ -25,6 +26,7 @@ import type { IdentityEvidence, IdentityVerificationDetail as VerificationDetail
 
 export function IdentityVerificationDetail({ verificationId }: { verificationId: string }) {
   const confirm = useConfirm();
+  const permissions = usePermissions();
   const [record, setRecord] = useState<VerificationDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -95,6 +97,7 @@ export function IdentityVerificationDetail({ verificationId }: { verificationId:
   if (error && !record) return <ErrorState error={error} onRetry={() => void load()} />;
   if (!record) return null;
   const open = record.status === "PENDING" || record.status === "UNDER_REVIEW";
+  const canManageEvidence = permissions.hasPermission(PERMISSIONS.IDENTITY_EVIDENCE_MANAGE);
 
   return (
     <div>
@@ -139,10 +142,10 @@ export function IdentityVerificationDetail({ verificationId }: { verificationId:
       </div>
 
       <section className="mt-5 rounded-lg border border-slate-200 p-4 sm:p-5">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><div><h2 className="text-lg font-semibold text-slate-950">Evidence history</h2><p className="mt-1 text-sm text-slate-600">Replacement and invalidation preserve the original metadata for audit history.</p></div>{open ? <EvidenceUpload busy={busy} onSubmit={upload} /> : null}</div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><div><h2 className="text-lg font-semibold text-slate-950">Evidence history</h2><p className="mt-1 text-sm text-slate-600">Replacement and invalidation preserve the original metadata for audit history.</p></div>{open && canManageEvidence ? <EvidenceUpload busy={busy} onSubmit={upload} /> : null}</div>
         {record.evidence.length === 0 ? <div className="mt-4"><EmptyState title="No identity evidence" description="Upload evidence before approving this case." /></div> : (
           <ul className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
-            {record.evidence.map((evidence) => <EvidenceRow key={evidence.id} evidence={evidence} open={open} busy={busy} onReplace={replace} onInvalidate={invalidate} />)}
+            {record.evidence.map((evidence) => <EvidenceRow key={evidence.id} evidence={evidence} open={open && canManageEvidence} busy={busy} onReplace={replace} onInvalidate={invalidate} />)}
           </ul>
         )}
       </section>

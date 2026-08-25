@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppConfig } from "../../config/environment.js";
 import { R2Storage } from "../../infrastructure/storage/r2-storage.js";
-import { ApplicationError } from "../../shared/errors/application-error.js";
+import { ApplicationError, MfaRequiredError } from "../../shared/errors/application-error.js";
 import { requireAuthentication } from "../../shared/middleware/authentication.js";
 import { requirePermission } from "../../shared/middleware/authorization.js";
 import type { AuthorizationService } from "../access-control/authorization.service.js";
@@ -69,6 +69,7 @@ export async function registerPeopleRoutes(
       { type: "BARANGAY", value: "CURRENT" },
       request.auth!.mfaVerified,
     );
+    if (sensitive.mfaRequired) throw new MfaRequiredError();
     return service.getPerson(id, sensitive.allowed, request.auth!.accountId);
   });
 

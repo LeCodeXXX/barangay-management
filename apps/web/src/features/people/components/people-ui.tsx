@@ -129,10 +129,10 @@ export function ErrorState({ error, onRetry, compact = false }: { error: { statu
   const denied = error.status === 403;
   return (
     <div className={`rounded-lg border border-slate-200 bg-slate-50 ${compact ? "p-4" : "p-6"}`} role="alert">
-      <h2 className="font-semibold text-slate-900">{denied ? "Permission required" : error.status === 409 ? "Record conflict" : "Unable to load this information"}</h2>
-      <p className="mt-1 text-sm leading-6 text-slate-600">{error.message}</p>
+      <h2 className="font-semibold text-slate-900">{denied ? "No access" : error.status === 409 ? "Record conflict" : "Unable to load this information"}</h2>
+      <p className="mt-1 text-sm leading-6 text-slate-600">{denied ? "You do not have access to this feature." : error.message}</p>
       {error.status === 409 ? <p className="mt-1 text-sm text-slate-600">Refresh the record before trying the action again.</p> : null}
-      {onRetry ? <button className={`${secondaryButtonClass} mt-3`} type="button" onClick={onRetry}>Try again</button> : null}
+      {onRetry && !denied ? <button className={`${secondaryButtonClass} mt-3`} type="button" onClick={onRetry}>Try again</button> : null}
     </div>
   );
 }

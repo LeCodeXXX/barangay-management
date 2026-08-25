@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type { OfficialAssignmentStatus, Prisma, PrismaClient } from "@prisma/client";
 
 export class AccessControlRepository {
   constructor(readonly prisma: PrismaClient) { }
@@ -53,8 +53,9 @@ export class AccessControlRepository {
     });
   }
 
-  listAssignments(page: number, pageSize: number) {
+  listAssignments(page: number, pageSize: number, statuses: OfficialAssignmentStatus[]) {
     return this.prisma.officialAssignment.findMany({
+      where: { status: { in: statuses } },
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
